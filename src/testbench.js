@@ -15,6 +15,11 @@ const TOL = 22;        // degrees. Generous: this is a sensor test, not a skill 
 const HOLD = 220;      // ms the direction must be held before a waypoint clears
 const LIMIT = 25000;   // ms before a movement gives up and moves on
 const GAP = 1800;      // ms between movements
+// Repetitions of each movement, so one run gives a spread rather than a reading.
+// The behaviour checks drive the bench with ?reps=1, because they are testing the
+// gating rather than gathering evidence.
+const REPS = Math.max(1, Math.min(10,
+  Number(new URLSearchParams(location.search).get('reps')) || 3));
 
 const U = (x, y, z) => { const n = Math.hypot(x, y, z) || 1; return [x/n, y/n, z/n]; };
 const DOT = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
@@ -101,7 +106,8 @@ export function createBench({ sim, racket, $ }) {
 
   const showTest = () => {
     const t = TESTS[run.ti];
-    el.now.querySelector('.k').textContent = `Movement ${run.ti + 1} of ${TESTS.length}`;
+    el.now.querySelector('.k').textContent =
+      `Movement ${run.ti + 1} of ${TESTS.length}  \u00b7  repetition ${run.k + 1} of ${REPS}`;
     el.name.textContent = t.name;
     el.say.textContent = t.say;
     for (const x of TESTS) $(`#tl-${x.id}`).className = '';
@@ -111,10 +117,10 @@ export function createBench({ sim, racket, $ }) {
     paintDots();
   };
 
-  const startTest = (ti) => {
-    run = { ti, pi: 0, since: 0, t0: performance.now(), samples: [], file: null };
+  const startTest = (ti, k = 0) => {
+    run = { ti, k, pi: 0, since: 0, t0: performance.now(), samples: [], file: null };
     showTest();
-    racket.record(true, `${ti + 1} ${TESTS[ti].id}`);
+    racket.record(true, `${ti + 1} ${TESTS[ti].id} r${k + 1}`);
   };
 
   const finishTest = (why) => {
@@ -124,21 +130,29 @@ export function createBench({ sim, racket, $ }) {
     // The bench works out its own verdict and saves it. The numbers are the whole
     // point of running the set, so they should not need a second program.
     const stats = summarise(run.samples, t.track);
-    const line = oneLine(`${run.ti + 1} ${t.id}`, stats);
-    results[run.ti] = { id: t.id, name: t.name, why, stats, line };
+    // the report carries what it is OF, so the aggregate can group without guessing
+    stats.movement = t.id;
+    stats.repetition = run.k + 1;
+    stats.completed = why === 'done';
+    const label = `${run.ti + 1} ${t.id} r${run.k + 1}`;
+    const line = oneLine(label, stats);
+    results.push({ id: t.id, name: t.name, k: run.k, why, stats, line });
     racket.record(false);
-    racket.report({ label: `${run.ti + 1} ${t.id}`, file: run.file, stats, line });
+    racket.report({ label, file: run.file, stats, line });
     renderResults();
 
     $(`#tl-${t.id}`).className = why === 'done' ? 'done' : 'gaveup';
-    const next = run.ti + 1;
+    const here = run.ti, k = run.k;
+    const more = k + 1 < REPS;
+    const next = more ? here : here + 1;
+    const nextK = more ? k + 1 : 0;
     run = null;
     sim.setCheckpoints([]);
     if (next < TESTS.length) {
-      el.name.textContent = 'Next movement in a moment';
+      el.name.textContent = more ? 'Again, in a moment' : 'Next movement in a moment';
       el.say.textContent = TESTS[next].say;
       el.dots.innerHTML = '';
-      setTimeout(() => { if (el.start.disabled) startTest(next); }, GAP);
+      setTimeout(() => { if (el.start.disabled) startTest(next, nextK); }, GAP);
     } else {
       stop(true);
     }
@@ -214,14 +228,14 @@ export function createBench({ sim, racket, $ }) {
 
   /** The verdict, on the page, as each movement finishes. */
   function renderResults() {
-    const rows = results.filter(Boolean).map(r => {
+    const rows = results.map(r => {
       const s = r.stats, v = s.ok ? s.verdict[0] : { kind: 'nodata', say: s.reason };
-      if (!s.ok) return `<tr><td>${r.name}</td><td colspan="5">${v.say}</td></tr>`;
+      if (!s.ok) return `<tr><td>${r.name} <em>r${r.k + 1}</em></td><td colspan="5">${v.say}</td></tr>`;
       return `<tr class="v-${v.kind}">
-        <td>${r.name}${r.why === 'done' ? '' : ' <em>(timed out)</em>'}</td>
+        <td>${r.name} <em>r${r.k + 1}</em>${r.why === 'done' ? '' : ' <em>(timed out)</em>'}</td>
         <td>${s.hz} Hz</td>
         <td><strong>${s.ratio}</strong></td>
-        <td>${s.gyroPeak} rad/s</td>
+        <td>${s.swingShare === null ? '&mdash;' : (s.swingShare * 100).toFixed(0) + '%'}</td>
         <td>${s.returnedToStart}&deg;</td>
         <td>${v.say}</td></tr>`;
     }).join('');
@@ -233,7 +247,7 @@ export function createBench({ sim, racket, $ }) {
   el.stop.addEventListener('click', () => stop(false));
 
   return {
-    get results() { return results.filter(Boolean); },
+    get results() { return results; },
     /** The relay answers a record request with the file it opened. */
     noteRecording(m) { if (run && m.on && m.file) run.file = m.file; },
     /** The bench only draws and listens while its tab is open. */

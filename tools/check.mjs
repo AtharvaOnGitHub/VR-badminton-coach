@@ -1,6 +1,7 @@
 // Behaviour checks. Run: node tools/check.mjs   (static server on :4178)
 import { chromium } from 'playwright';
 import { frames, replay, replayFace } from './replay.mjs';
+import { summarise } from '../src/takestats.js';
 const URL = 'http://localhost:4178/';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let pass = 0, fail = 0;
@@ -211,6 +212,19 @@ const run = async () => {
   ok('the old grip put the whole lateral raise into the face, not the shaft',
      (latFace.hi - latFace.lo) > 150 && (latShaft.hi - latShaft.lo) < 80,
      `face ${(latFace.hi - latFace.lo).toFixed(0)}° vs shaft ${(latShaft.hi - latShaft.lo).toFixed(0)}°`);
+
+  // The measure the evaluation turns on: how much of the turning reached the head
+  // rather than the strings. It has to separate the two grips, or it is no use.
+  const asSamples = (f) => {
+    const sh = replay(frames(f)), fa = replayFace(frames(f)), fr = frames(f);
+    return sh.map((s, i) => ({ t: fr[i].at, shaft: s, face: fa[i],
+                               w: fr[i].msg.w || 0, g: null }));
+  };
+  const oldLat = summarise(asSamples('tools/fixtures/real-lateral-raise.jsonl'), 'shaft');
+  console.log(`  old grip, lateral raise: swing ${oldLat.swingDeg}°, roll ${oldLat.rollDeg}°, `
+            + `so ${(oldLat.swingShare * 100).toFixed(0)}% of the turning reached the head`);
+  ok('the swing-share measure sees that failure', oldLat.swingShare < 0.45,
+     `${(oldLat.swingShare * 100).toFixed(0)}%`);
 
   console.log(`\n${pass} passed, ${fail} failed\n`);
   await b.close();
