@@ -279,9 +279,12 @@
       msg.textContent = (msg.textContent ? msg.textContent + '\n\n' : '') + what;
       box.hidden = false;
     };
-    addEventListener('error', (e) => show(
-      (e.error && e.error.stack) ? e.error.stack
-      : `${e.message}  (${e.filename}:${e.lineno})`));
+    addEventListener('error', (e) => {
+      // WebKit's .stack is frames only, with no message line, so say both
+      const head = e.error ? `${e.error.name}: ${e.error.message}` : e.message;
+      const where = e.filename ? `  (${e.filename}:${e.lineno})` : '';
+      show(head + where + (e.error && e.error.stack ? '\n' + e.error.stack : ''));
+    });
     addEventListener('unhandledrejection', (e) => show('Unhandled: ' + (e.reason?.stack || e.reason)));
     // a module that fails to load fires an error event on the script tag itself
     addEventListener('DOMContentLoaded', () => setTimeout(() => {
