@@ -36,7 +36,7 @@ const tap = async (text) => {
 };
 
 console.log('\nPHONE APP: THE SETUP PAGES RESPOND');
-ok('the app renders at all', await seen('This phone is the racket'), errs.join(' / '));
+ok('the app renders at all', await seen('Connect to the court'), errs.join(' / '));
 
 // A tree that is thrown away on every sensor frame cannot hold focus or finish a
 // press. Both of the next two were broken by exactly that.
@@ -59,12 +59,38 @@ await tap('Right');
 
 // There is no motion sensor in a browser. The app has to say so rather than
 // appear to work, and it must not take the screen down on the way.
-await tap('Set my rest position');
-await sleep(1600);
-ok('with no sensor, calibration reports the problem',
-   await seen('No motion data') || await seen('no motion sensor'),
+await tap('Calibrate');
+await sleep(600);
+ok('calibration starts watching rather than asking for a second tap',
+   await seen('Watching') || await seen('hold it out in front'),
+   (await page.locator('body').innerText()).replace(/\n/g, ' | ').slice(0, 120));
+
+// no sensor in a browser, so the pose can never arrive. It has to give up and say so
+await sleep(10000);
+ok('watching for a pose that never comes gives up and explains',
+   await seen('Could not read the pose'),
    (await page.locator('body').innerText()).replace(/\n/g, ' | ').slice(0, 140));
 ok('and the app is still alive after it', await seen('Your grip'));
+
+// Every page has to render. Three of the four cannot be reached by hand in a
+// browser, because getting to them needs a motion sensor, and a page that nothing
+// ever renders is where a stale identifier hides until it throws on a real phone.
+console.log('\nEVERY PAGE RENDERS');
+const PAGES = [
+  [0, 'Connect to the court'],
+  [1, 'Which hand?'],
+  [2, 'Your grip'],
+  [3, 'Start'],
+];
+for (const [n, expect] of PAGES) {
+  const before = errs.length;
+  await page.goto(`http://localhost:${PORT}/?page=${n}`, { waitUntil: 'networkidle' });
+  await sleep(900);
+  const shown = await seen(expect);
+  const body = (await page.locator('body').innerText()).replace(/\n/g, ' | ').slice(0, 80);
+  ok(`page ${n} renders without throwing`, shown && errs.length === before,
+     shown ? errs.slice(before).join(' / ') : `looking for "${expect}", saw "${body}"`);
+}
 
 ok('no runtime errors anywhere in the flow', errs.length === 0, errs.join(' / '));
 

@@ -42,6 +42,17 @@ const laptopAddress = () => {
 };
 
 const CONNECT_TIMEOUT = 6000;   // ms before a silent connection is called failed
+
+/* Which page to open on. Always the first one on a phone; the web build reads it
+ * from the query string so the checks can walk every page. Three of the four need
+ * a sensor to reach by hand, and a page nothing ever renders is a page where a
+ * stale identifier survives until someone's phone throws on it. */
+const startPage = () => {
+  try {
+    const p = Number(new URLSearchParams(location.search).get('page'));
+    return Number.isFinite(p) ? Math.max(0, Math.min(3, p)) : 0;
+  } catch { return 0; }
+};
 const PROBE_TIMEOUT = 3500;
 
 /* Which of the two things went wrong.
@@ -68,6 +79,7 @@ const CAL_MS = 900;         // how long we average the rest pose over
 const AIM_FLAT = 0.55;      // how far from hanging the racket has to be to read a direction
 const AIM_STILL = 0.7;      // rad/s below which the racket counts as held
 const AIM_HOLD = 800;       // ms it has to stay out and still before the aim is taken
+const CAL_GIVEUP = 9000;    // ms of watching with nothing usable before saying so
 
 // A badminton swing is far faster than anything the hand does while holding a phone,
 // so the threshold can sit high. These are deliberately adjustable: the right number
@@ -139,7 +151,7 @@ export default function App() {
   const [sens, setSens] = useState('normal');
   const [armed, setArmed] = useState(false);       // the drill is running
   const [alert, setAlert] = useState(null);        // { title, detail }
-  const [page, setPage] = useState(0);             // 0 connect, 1 hand, 2 grip, 3 ready
+  const [page, setPage] = useState(startPage());   // 0 connect, 1 hand, 2 grip, 3 ready
   const [sensorOk, setSensorOk] = useState(true);  // false where there is no motion sensor
 
   const ws = useRef(null);
@@ -158,6 +170,7 @@ export default function App() {
   const gRest = useRef(null);
   const lastT = useRef(0);
   const calSince = useRef(0);
+  const calGiveUp = useRef(null);
   const statusRef = useRef('idle');
   const calibratingRef = useRef(false);
   const downRef = useRef(null);
@@ -314,6 +327,7 @@ export default function App() {
           if (nowMs - calSince.current >= CAL_MS) {
             const buf = calBuf.current;
             calibratingRef.current = false; calBuf.current = []; calSince.current = 0;
+            clearTimeout(calGiveUp.current);
             setCalibrating(false); setHint('');
             finishCalibration(buf);
           }
@@ -402,6 +416,20 @@ export default function App() {
     setCalibrating(true);
     setCal(null);
     setHint('hold it out in front, level, pointing at the net');
+    clearTimeout(calGiveUp.current);
+    // Watching forever is its own failure. If the pose never arrives, say why
+    // rather than leaving the word "watching" on screen.
+    calGiveUp.current = setTimeout(() => {
+      if (!calibratingRef.current) return;
+      calibratingRef.current = false;
+      setCalibrating(false); setHint('');
+      wrong();
+      setAlert({ title: 'Could not read the pose',
+                 detail: sensorOk
+                   ? 'Hold the racket out in front, level with your shoulder, and keep '
+                     + 'it still for a moment. It is taken automatically.'
+                   : 'This device reports no motion sensor, so there is nothing to read.' });
+    }, CAL_GIVEUP);
   };
 
   const finishCalibration = (buf) => {
@@ -559,8 +587,8 @@ export default function App() {
   if (page === 2) return (
     <Chrome page={page} alert={alert} onBack={() => { tick(); setPage(page - 1); }}>
       <Text style={s.h1}>Your grip</Text>
-      <Text style={s.sub}>Hold the phone the way the picture shows, then stand still
-        and tap. Everything the court reads is measured from this one pose.</Text>
+      <Text style={s.sub}>Hold the phone the way the picture shows. Everything the
+        court reads is measured from one pose, and it is taken for you.</Text>
 
       <View style={s.calCard}>
         <PoseFigure hand={hand ?? 'right'} />
@@ -619,12 +647,12 @@ export default function App() {
         <Pressable style={s.backBtnWide} onPress={() => { tick(); setPage(0); }}>
           <Text style={s.backTxt}>Back</Text>
         </Pressable>
-        {/* Recalibrating happens here, standing where you are. Sending the player
-            back a page to do it means taking the phone out of the rest position
-            to press Next again, which is the one thing it must not disturb. */}
+        {/* Recalibrating happens here, standing where the player is. Sending them
+            back a page to do it means walking to the phone and back, and the pose
+            is the one thing that must not be disturbed on the way. */}
         <Pressable style={[s.backBtnWide, calibrating && s.calBtnBusy]}
-          onPress={startCalibration} disabled={calibrating}>
-          <Text style={s.backTxt}>{calibrating ? 'Hold still…' : 'Recalibrate'}</Text>
+          onPress={beginCalibration} disabled={calibrating}>
+          <Text style={s.backTxt}>{calibrating ? (hint || 'Hold it there\u2026') : 'Recalibrate'}</Text>
         </Pressable>
       </View>
     </View>
