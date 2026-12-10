@@ -90,6 +90,28 @@ ok('the court lays the movement out large',
    (await court.textContent('.bt-name')) === 'Wrist roll',
    await court.textContent('.bt-name'));
 
+/* The panel has to be SEEN, not merely present.
+ *
+ * An unversioned stylesheet once left this element in the page with none of its
+ * rules, so it rendered as unstyled dark text on a dark court: present in the
+ * DOM, invisible to the player, and indistinguishable from a panel that had
+ * never been drawn. Markup alone is not the thing being checked. */
+const look = await court.evaluate(() => {
+  const el = document.querySelector('.bt-name');
+  const box = document.querySelector('.bigtest');
+  const cs = getComputedStyle(el), bs = getComputedStyle(box);
+  const r = el.getBoundingClientRect();
+  return { size: parseFloat(cs.fontSize), colour: cs.color, bg: bs.backgroundImage,
+           pos: bs.position, w: r.width, h: r.height,
+           onTop: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== null };
+});
+ok('the movement name is actually large on screen', look.size >= 28, look.size + 'px');
+ok('it is light text, not the page default', /255|2[0-5]\d/.test(look.colour), look.colour);
+ok('the panel covers the court rather than sitting in the flow',
+   look.pos === 'absolute' && look.w > 300 && look.h > 20,
+   JSON.stringify({ pos: look.pos, w: Math.round(look.w), h: Math.round(look.h) }));
+ok('the stylesheet reached the page at all', look.bg !== 'none', look.bg.slice(0, 40));
+
 const MOVES = ['Wrist roll', 'Lateral raise', 'Front raise', 'Wrist yaw'];
 let takesExpected = 0;
 
@@ -120,6 +142,17 @@ for (const move of MOVES) {
     ok(`${tag}: the take is on disk`, n === takesExpected, `${n} of ${takesExpected}`);
   }
 }
+
+// progress has to be legible from the court, not only from the phone
+const prog = await court.evaluate(() => ({
+  marks: document.querySelectorAll('#t-prog .pg').length,
+  done: document.querySelectorAll('#t-prog .pg-done').length,
+  press: document.querySelector('#t-press').textContent,
+}));
+ok('the court shows every take in the set as a mark',
+   prog.marks === 4 * REPS, `${prog.marks} marks for ${4 * REPS} takes`);
+ok('and marks the ones already recorded', prog.done === takesExpected,
+   `${prog.done} of ${takesExpected}`);
 
 ok('the phone says the set is finished', await sees(phone, 'Finished'),
    (await phone.locator('body').innerText()).replace(/\n/g, ' | ').slice(0, 80));

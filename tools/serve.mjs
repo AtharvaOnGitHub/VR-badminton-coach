@@ -32,6 +32,12 @@ const stamp = (body, p) => {
   let s = body.toString('utf8');
   if (p.endsWith('.html')) {
     s = s.replace(/(<script[^>]+src=")([^"]+\.js)(")/g, `$1$2?v=${BUILD}$3`);
+    // the stylesheet too. Leaving it out is not a small gap: a court with new
+    // markup and an old stylesheet rendered its instruction panel as unstyled
+    // dark text on a dark court, which looks exactly like a panel that is not
+    // there at all.
+    s = s.replace(/(<link[^>]+href=")([^"]+\.(?:css|svg))(")/g, `$1$2?v=${BUILD}$3`);
+    s = s.replace(/(<img[^>]+src=")([^"]+\.(?:svg|png))(")/g, `$1$2?v=${BUILD}$3`);
   } else {
     // relative imports inside the app's own modules
     s = s.replace(/(\bfrom\s+['"])(\.{1,2}\/[^'"]+?\.js)(['"])/g, `$1$2?v=${BUILD}$3`);

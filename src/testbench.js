@@ -105,6 +105,7 @@ export function createBench({ sim, racket, $ }) {
     dots: $('#t-dots'), live: $('#t-live'), list: $('#t-list'), done: $('#t-done'),
     now: $('#t-now'), res: $('#t-res'), resBody: $('#t-res-body'), big: $('#t-big'),
     count: $('#t-count'), press: $('#t-press'), diag: $('#t-diag'),
+    prog: $('#t-prog'),
   };
   el.list.innerHTML = TESTS.map(t => `<li id="tl-${t.id}">${t.name}</li>`).join('');
 
@@ -134,12 +135,35 @@ export function createBench({ sim, racket, $ }) {
     el.count.hidden = phase !== 'counting';
     el.count.textContent = countLeft;
     const noPhone = !racket.online;
+    /* Everything the player needs is here, in the court, at a size that reads
+       from the middle of the room. Looking down at the phone mid-movement is
+       the thing this is for avoiding, so the phone is a button and the court is
+       the instrument panel. */
+    const done = results.length;
+    const total = TESTS.length * REPS;
     el.press.textContent =
-      noPhone && running    ? 'Connect your phone on the Drill tab. Everything here is driven from it'
-    : phase === 'armed'     ? 'Press the button on your phone when you are ready'
-    : phase === 'counting'  ? 'Get into position'
+      phase === 'counting'  ? 'Get into position'
     : phase === 'recording' ? 'Recording. Press the phone again when you have finished'
+    : noPhone && running    ? 'Connect your phone on the Drill tab. Everything here is driven from it'
+    : phase === 'armed'     ? (done
+        ? `Saved ${done} of ${total}. Press your phone for repetition ${k + 1} of ${REPS}`
+        : 'Press the button on your phone when you are ready')
+    : phase === 'finished'  ? `All ${total} recorded`
     : '';
+
+    // every take in the set, as a row of marks, so progress is never a mystery
+    if (running || phase === 'finished') {
+      let i = 0, cells = '';
+      for (let m = 0; m < TESTS.length; m++) {
+        for (let r = 0; r < REPS; r++, i++) {
+          const state = results[i] ? 'done'
+            : (m === ti && r === k && running) ? 'now' : 'todo';
+          cells += `<i class="pg pg-${state}"></i>`;
+        }
+        if (m < TESTS.length - 1) cells += '<b class="pgsep"></b>';
+      }
+      el.prog.innerHTML = cells;
+    } else el.prog.innerHTML = '';
     el.press.className = 'bt-press' + (phase === 'recording' ? ' rec' : '');
     el.now.querySelector('.k').textContent =
       phase === 'idle' ? 'Not running' : phase === 'finished' ? 'Finished'

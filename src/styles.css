@@ -315,3 +315,9 @@ td.ok{color:var(--accent);font-weight:600}
   font:11.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#9fb0bf;
   white-space:pre-wrap;word-break:break-word}
 .lg-warn{color:#e0a040}.lg-error{color:#ff8a8a}.lg-trace{color:#5f6b76}
+.bt-prog{display:flex;align-items:center;gap:6px;margin-top:1.6em}
+.pg{width:clamp(14px,2.2vw,26px);height:clamp(5px,.8vw,9px);border-radius:3px;
+  background:#2b3c4c;display:inline-block}
+.pg-done{background:#3fd08a}
+.pg-now{background:#e0a040;box-shadow:0 0 0 3px rgba(224,160,64,.22)}
+.pgsep{width:clamp(8px,1.4vw,16px);display:inline-block}

@@ -28,10 +28,29 @@ const seconds = (frames.at(-1).at - frames[0].at) / 1000;
 console.log(`  ${file}\n  ${frames.length} frames over ${seconds.toFixed(1)}s`
           + (speed === 1 ? '' : ` at ${speed}x`));
 
-const ws = new WebSocket('ws://127.0.0.1:4179');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-ws.on('open', async () => {
+/* Wait for the relay rather than dying on it.
+ *
+ * Started alongside the relay, this would sometimes reach the socket first and
+ * exit, and then every take in the run came out empty while everything else
+ * looked fine. A race that only shows up as missing data is worth the retry. */
+async function connect(tries = 25) {
+  for (let i = 0; i < tries; i++) {
+    const sock = new WebSocket('ws://127.0.0.1:4179');
+    const up = await new Promise(r => {
+      sock.once('open', () => r(true));
+      sock.once('error', () => r(false));
+    });
+    if (up) return sock;
+    await sleep(200);
+  }
+  console.log('  the relay never came up on :4179');
+  process.exit(1);
+}
+const ws = await connect();
+
+await (async () => {
   ws.send(JSON.stringify({ hello: 'racket' }));
   // a take carries its own calibration; fall back to the nominal pose if not
   const cal = rows.find(r => r.msg.type === 'calibration')?.msg
@@ -54,5 +73,5 @@ ws.on('open', async () => {
 
   console.log('  done');
   ws.close();
-});
-ws.on('error', (e) => { console.log('  cannot reach the relay on :4179 —', e.message); process.exit(1); });
+})();
+
