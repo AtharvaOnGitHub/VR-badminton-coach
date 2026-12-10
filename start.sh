@@ -40,7 +40,7 @@ cat <<BANNER
 
   Shadow
   ------
-  Court       http://localhost:4178
+  Court       http://localhost:4178           build $BUILD
   Relay       ws://$IP:4179
   Phone app   exp://$IP:8081          Expo SDK pin: $SDK
               the QR code for this is on the court page
@@ -60,9 +60,11 @@ BANNER
 [ -n "$WARN" ] && printf '%s\n\n' "$WARN"
 
 # the QR code and the address the phone needs, for the current network
+BUILD=$(date +%H%M%S)
+export BUILD
 node tools/qr.mjs || echo "  (QR generation failed; the court will still run)"
 
-python3 -m http.server 4178 >/dev/null 2>&1 &
+node tools/serve.mjs 4178 . >/dev/null 2>&1 &
 PIDS+=($!)
 
 # give the static server a moment, then put the court on screen
@@ -71,7 +73,8 @@ PIDS+=($!)
 node relay/server.mjs &
 PIDS+=($!)
 
-( cd racket-app && npx expo start --lan ) &
+# --clear so a stale bundle cannot be what the phone downloads
+( cd racket-app && npx expo start --lan --clear ) &
 PIDS+=($!)
 
 wait

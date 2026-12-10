@@ -217,10 +217,12 @@ export function createRacket({ onSwing, onStatus, onHand, onCalibrated,
   const record = (on, label) => tell({ type: 'record', on, label });
   /** Tell the phone what the bench is doing, so it can show it. */
   const bench = (payload) => tell({ type: 'bench', ...payload });
+  /** Which build the court is, so the phone can show a mismatch rather than hide it. */
+  const hello = (build) => tell({ type: 'court-build', build });
   const report = (payload) => tell({ type: 'report', ...payload });
 
   return {
-    connect, contact, alertPhone, setSession, record, report, bench,
+    connect, contact, alertPhone, setSession, record, report, bench, hello,
     get online() { return online && performance.now() - state.lastFrame < 2000; },
     get state() { return state; },
     get hand() { return hand; },

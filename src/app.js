@@ -55,6 +55,7 @@ const racket = createRacket({
       : (m.n ? `saved ${m.n} frames` : '');
   },
   onStatus: (s) => {
+    if (s === 'racket connected' && buildId) racket.hello(buildId);
     const chip = $('#racket-chip');
     chip.textContent = s === 'racket connected' ? 'racket live' : s;
     chip.className = 'hud hud-tr2 ' + (s === 'racket connected' ? 'live' : 'cold');
@@ -232,6 +233,8 @@ setInterval(() => {
   $('#m-w').textContent = on ? st.w.toFixed(1) + ' rad/s' : '\u2014';
 }, 120);
 
+let buildId = '';
+
 /* The address the phone needs, written by tools/qr.mjs when the services come up.
  * It changes with the network, so it is read at load rather than baked into the page. */
 fetch('lan.json', { cache: 'no-store' })
@@ -239,6 +242,12 @@ fetch('lan.json', { cache: 'no-store' })
   .then(d => { if (!d) return;
     $('#qr-url').textContent = d.expo;
     $('#qr-ip').textContent = d.ip;
+    // the build the services were started with. If the page is showing an older
+    // one than the terminal printed, the browser is serving cached code, which
+    // is a thing that has happened and wasted a day.
+    buildId = d.build || '';
+    $('#build-chip').textContent = 'build ' + buildId;
+    racket.hello(buildId);
     $('#qr').src = 'qr.svg?' + Date.now(); })
   .catch(() => { $('#qr-url').textContent = 'run ./start.sh to generate'; });
 

@@ -25,6 +25,8 @@ const svg = await QRCode.toString(expo, {
 
 writeFileSync(join(root, 'qr.svg'), svg);
 writeFileSync(join(root, 'lan.json'),
-  JSON.stringify({ ip, expo, relay: `ws://${ip}:4179`, at: new Date().toISOString() }, null, 2));
+  JSON.stringify({ ip, expo, relay: `ws://${ip}:4179`,
+                   build: process.env.BUILD || String(Date.now()).slice(-6),
+                   at: new Date().toISOString() }, null, 2));
 
 console.log(`  QR written for ${expo}`);

@@ -286,3 +286,5 @@ td.ok{color:var(--accent);font-weight:600}
   animation:recpulse 1.1s ease-in-out infinite}
 @keyframes recpulse{0%,100%{opacity:1}50%{opacity:.25}}
 #test.running .tgrid{opacity:.5}
+.hud-build{top:14px;right:16px;transform:translateY(34px);font-size:10.5px;opacity:.5;
+  letter-spacing:.06em}

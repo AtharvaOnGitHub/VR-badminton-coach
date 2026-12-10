@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 if lsof -ti tcp:4178 >/dev/null 2>&1; then
   OWN=0
 else
-  python3 -m http.server 4178 >/dev/null 2>&1 &
+  node tools/serve.mjs 4178 . >/dev/null 2>&1 &
   SRV=$!
   OWN=1
   sleep 1

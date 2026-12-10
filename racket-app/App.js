@@ -43,6 +43,15 @@ const laptopAddress = () => {
 
 const CONNECT_TIMEOUT = 6000;   // ms before a silent connection is called failed
 
+/* What this bundle is.
+ *
+ * Expo Go keeps the bundle it downloaded, so a phone can sit on old code while
+ * the laptop runs new code, and every symptom then looks like a bug that was
+ * already fixed. The court sends its own build when they connect and the phone
+ * shows both, so a mismatch is something you can see rather than something you
+ * have to suspect. Bump this whenever the app changes. */
+const APP_BUILD = 'bench-1';
+
 /* Which page to open on. Always the first one on a phone; the web build reads it
  * from the query string so the checks can walk every page. Three of the four need
  * a sensor to reach by hand, and a page nothing ever renders is a page where a
@@ -149,6 +158,7 @@ export default function App() {
   const [hint, setHint] = useState('');
   const [failure, setFailure] = useState(null);
   const [bench, setBench] = useState(null);   // what the test bench is doing, or null
+  const [courtBuild, setCourtBuild] = useState('');
   const [sens, setSens] = useState('normal');
   const [armed, setArmed] = useState(false);       // the drill is running
   const [alert, setAlert] = useState(null);        // { title, detail }
@@ -272,6 +282,8 @@ export default function App() {
          the player is standing in the middle of the room and the phone is the
          only thing within reach. One button, whose meaning is whatever the
          current step needs it to be. */
+      if (m.type === 'court-build') { setCourtBuild(m.build || ''); return; }
+
       if (m.type === 'bench') {
         const off = m.state === 'off' || !m.state;
         setBench(off ? null : m);
@@ -610,6 +622,9 @@ export default function App() {
           <Text style={s.warnNote}>
             This device reports no motion sensor, so it cannot act as a racket.
           </Text>}
+        <Text style={s.build}>
+          app {APP_BUILD}{courtBuild ? `  ·  court ${courtBuild}` : ''}
+        </Text>
       </Chrome>
     );
   }
@@ -876,6 +891,8 @@ const s = StyleSheet.create({
   bigBtnDone: { backgroundColor: '#1b2e25', borderWidth: 1, borderColor: '#2f8f5f' },
   bigBtnTxt: { color: '#fff', fontWeight: '800', fontSize: 19 },
   bigBtnTxtBusy: { color: '#7e8a95' },
+  build: { color: '#4a545e', fontSize: 11, marginTop: 22, textAlign: 'center',
+           letterSpacing: 0.6 },
   warnNote: { color: '#e0a040', fontSize: 12, lineHeight: 18, marginTop: 14 },
 
   /* the start page: one thing on it */
