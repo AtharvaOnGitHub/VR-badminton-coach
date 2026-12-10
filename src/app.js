@@ -24,7 +24,7 @@ const ps = newPolicyState();
  * Keyboard mode skips the three phone gates and says so, so the court is still
  * usable with no hardware. */
 const gate = { hand: false, cal: false, live: false };
-let session = false, keyboardOnly = false;
+let session = false, keyboardOnly = false, benchOpen = false;
 
 const racket = createRacket({
   onSwing: (r) => { if (session) sim.swing(r); },
@@ -38,8 +38,12 @@ const racket = createRacket({
     const c = $('#cal-chip'); c.hidden = !ok; c.textContent = 'calibrated';
     paintLobby();
   },
-  onSession: (on) => { on ? startSession('phone') : stopSession(null, 'phone'); },
-  onFeed: () => { if (session) { clearTimeout(nextTimer); feedNext(); } },
+  // the bench owns the phone while it is open; a stray press must not feed shuttles
+  onSession: (on) => {
+    if (benchOpen) return;
+    on ? startSession('phone') : stopSession(null, 'phone');
+  },
+  onFeed: () => { if (session && !benchOpen) { clearTimeout(nextTimer); feedNext(); } },
   onBenchGo: () => bench?.press(),
   onRecording: (m) => {
     bench?.noteRecording(m);
@@ -297,7 +301,8 @@ $('#nav').addEventListener('click', e => {
   $('#stagewrap').hidden = !(view === 'play' || view === 'test');
   $('.bar').hidden = view !== 'play';
   $('#lobby').hidden = view === 'test' || session;
-  bench.setActive(view === 'test');
+  benchOpen = view === 'test';
+  bench.setActive(benchOpen);
   if (view === 'play' && !session) paintLobby();
   if (view === 'coach') renderCoach();
   if (view === 'review') renderReview();

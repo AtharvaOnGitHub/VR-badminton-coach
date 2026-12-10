@@ -90,6 +90,7 @@ export const TESTS = [
 export function createBench({ sim, racket, $ }) {
   /* idle -> armed -> counting -> recording -> armed(next) -> ... -> finished */
   let phase = 'idle';
+  const isRunning = () => phase !== 'idle' && phase !== 'finished';
   let ti = 0, k = 0;          // movement index, repetition index
   let run = null;             // { samples, file, t0 }
   let countLeft = 0, countTimer = null;
@@ -141,7 +142,8 @@ export function createBench({ sim, racket, $ }) {
     for (const x of TESTS) $(`#tl-${x.id}`).className = '';
     if (t && phase !== 'idle' && phase !== 'finished') $(`#tl-${t.id}`).className = 'live';
     for (const r of results) $(`#tl-${r.id}`).className = r.why === 'done' ? 'done' : 'gaveup';
-    el.start.disabled = running;
+    el.start.disabled = false;
+    el.start.textContent = running || phase === 'finished' ? 'Start the set again' : 'Begin';
     el.stop.disabled = !running;
     showPath();
   }
@@ -157,18 +159,16 @@ export function createBench({ sim, racket, $ }) {
 
   /* ---------- the run ---------- */
   function begin() {
-    if (!racket.online) {
-      el.say.textContent = 'No phone is connected. Set it up on the Drill tab first; '
-                         + 'the bench uses the same racket.';
-      return;
-    }
     results.length = 0;
     ti = 0; k = 0; phase = 'armed';
     el.done.hidden = true;
     sim.setView('mirror');
-    goFullScreen();
+    goFullScreen();          // after the state change, never before
     announce();
     if (!raf) raf = requestAnimationFrame(tick);
+    if (!racket.online)
+      el.say.textContent = 'No phone is connected. Set it up on the Drill tab first; '
+                         + 'the bench uses the same racket.';
   }
 
   function press() {               // the phone's button, whatever it means right now
@@ -238,12 +238,27 @@ export function createBench({ sim, racket, $ }) {
     announce();
   }
 
+  /* Full screen is a nicety and must never be able to stop the bench starting.
+   *
+   * It did. `stage.requestFullscreen?.()` returns undefined where the method does
+   * not exist, and calling .catch on undefined throws, so begin() died before it
+   * had told the phone anything: the court looked inert and the phone stayed on
+   * the drill page. Chromium has the method, which is why the checks never saw
+   * it and a Safari on macOS 12 did. */
   const goFullScreen = () => {
-    const stage = document.querySelector('.stage');
-    if (!document.fullscreenElement) stage.requestFullscreen?.().catch(() => {});
+    try {
+      const stage = document.querySelector('.stage');
+      const ask = stage.requestFullscreen || stage.webkitRequestFullscreen;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement && ask)
+        Promise.resolve(ask.call(stage)).catch(() => {});
+    } catch { /* the bench runs perfectly well in a window */ }
   };
   const leaveFullScreen = () => {
-    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    try {
+      const drop = document.exitFullscreen || document.webkitExitFullscreen;
+      if ((document.fullscreenElement || document.webkitFullscreenElement) && drop)
+        Promise.resolve(drop.call(document)).catch(() => {});
+    } catch { /* nothing to undo */ }
   };
 
   function tick() {
@@ -286,7 +301,11 @@ export function createBench({ sim, racket, $ }) {
     setActive(on) {
       if (on) {
         if (!raf) raf = requestAnimationFrame(tick);
-        paint();
+        // tell the phone the moment the tab opens, so it leaves the drill behind
+        // without waiting for anything to be pressed on the laptop
+        if (phase === 'idle') { phase = 'armed'; ti = 0; k = 0; results.length = 0;
+                                el.done.hidden = true; sim.setView('mirror'); }
+        announce();
       } else {
         cancelAnimationFrame(raf); raf = 0;
         if (phase !== 'idle' && phase !== 'finished') stop();

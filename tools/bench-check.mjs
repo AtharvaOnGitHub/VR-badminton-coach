@@ -69,6 +69,17 @@ globalThis.moveTo = moveTo;
 
 const b = await chromium.launch();
 const page = await b.newPage({ viewport: { width: 1280, height: 860 } });
+/* Run the whole bench with no Fullscreen API at all.
+ *
+ * This is not hypothetical. A `requestFullscreen?.().catch()` on a browser
+ * without the method threw and killed the bench before it had told the phone
+ * anything, and the suite missed it because Chromium has the method. The
+ * environment that broke is now the environment the checks run in. */
+await page.addInitScript(() => {
+  delete Element.prototype.requestFullscreen;
+  delete Element.prototype.webkitRequestFullscreen;
+  delete Document.prototype.exitFullscreen;
+});
 const errs = [];
 page.on('pageerror', e => errs.push(e.message));
 await page.goto('http://localhost:4178/?reps=1', { waitUntil: 'networkidle' });
@@ -89,10 +100,20 @@ const go = () => phone.send(JSON.stringify({ type: 'bench-go' }));
 const last = () => benchSays.at(-1) || {};
 
 await page.click('[data-view="test"]');
-await sleep(400);
+await sleep(500);
 ok('the bench opens on the same court as the drill',
    await page.evaluate(() => !document.querySelector('#stagewrap').hidden
      && !document.querySelector('#test').hidden));
+// opening the tab is enough: the phone must leave the drill behind by itself
+ok('opening the tab tells the phone at once, with no browser full screen',
+   last().state === 'armed', JSON.stringify(last()).slice(0, 90));
+
+// and a stray press of the drill's own start must not feed shuttles here
+phone.send(JSON.stringify({ type: 'session', on: true }));
+await sleep(400);
+ok('the bench owns the phone: a session press feeds nothing',
+   await page.evaluate(() => window.shadow.session === false
+     && window.shadow.sim.reps.length === 0));
 
 const TESTS = await page.evaluate(async () => {
   const m = await import('/src/testbench.js');
@@ -102,7 +123,7 @@ ok('four movements are defined', TESTS.length === 4, String(TESTS.length));
 
 await page.click('#t-start');
 await sleep(500);
-ok('beginning tells the phone which movement it is on',
+ok('begin still works without the Fullscreen API',
    last().state === 'armed' && last().name === TESTS[0].name,
    JSON.stringify(last()).slice(0, 110));
 ok('the court lays the movement out large',
