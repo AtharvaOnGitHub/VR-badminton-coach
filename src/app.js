@@ -2,6 +2,9 @@ import { createSim } from './sim.js';
 import { createRacket } from './racket.js';
 import { observe } from './analysis.js';
 import { createBench } from './testbench.js';
+import { logger, asText, onLine, setVerbose, isVerbose } from './log.js';
+
+const log = logger('court');
 import { newPolicyState, step as policyStep, dismiss, unmute, setGlobalMute,
          THRESHOLDS } from './policy.js';
 
@@ -29,11 +32,13 @@ let session = false, keyboardOnly = false, benchOpen = false;
 const racket = createRacket({
   onSwing: (r) => { if (session) sim.swing(r); },
   onHand: (h) => {
+    log.info('hand chosen', { hand: h });
     gate.hand = true;
     $('#hand-chip').textContent = h + ' handed'; $('#hand-chip').hidden = false;
     paintLobby();
   },
   onCalibrated: (ok) => {
+    log.info('calibration received', { ok });
     gate.cal = ok;
     const c = $('#cal-chip'); c.hidden = !ok; c.textContent = 'calibrated';
     paintLobby();
@@ -44,7 +49,7 @@ const racket = createRacket({
     on ? startSession('phone') : stopSession(null, 'phone');
   },
   onFeed: () => { if (session && !benchOpen) { clearTimeout(nextTimer); feedNext(); } },
-  onBenchGo: () => bench?.press(),
+  onBenchGo: () => { log.info('phone pressed the bench button'); bench?.press(); },
   onRecording: (m) => {
     bench?.noteRecording(m);
     recording = !!m.on;
@@ -54,8 +59,12 @@ const racket = createRacket({
       ? 'recording ' + (m.file || '').split('/').pop()
       : (m.n ? `saved ${m.n} frames` : '');
   },
-  onStatus: (s) => {
+  onStatus: (s, app) => {
+    log.info('racket status', { status: s, app });
     if (s === 'racket connected' && buildId) racket.hello(buildId);
+    // A phone on an old bundle looks exactly like a bug that was already fixed.
+    // Say which it is rather than letting it be guessed at.
+    if (s === 'racket connected') showStale(app !== EXPECTED_APP ? app : null);
     const chip = $('#racket-chip');
     chip.textContent = s === 'racket connected' ? 'racket live' : s;
     chip.className = 'hud hud-tr2 ' + (s === 'racket connected' ? 'live' : 'cold');
@@ -234,6 +243,16 @@ setInterval(() => {
 }, 120);
 
 let buildId = '';
+/* Bump this and APP_BUILD in racket-app/App.js together. */
+const EXPECTED_APP = 'bench-2';
+function showStale(found) {
+  const box = $('#stale');
+  box.hidden = !found;
+  if (found !== null && found !== undefined)
+    box.textContent = `Your phone is running build "${found}" and this court expects `
+      + `"${EXPECTED_APP}". Shake the phone and choose Reload, then reconnect.`;
+  else if (found === null) box.hidden = true;
+}
 
 /* The address the phone needs, written by tools/qr.mjs when the services come up.
  * It changes with the network, so it is read at load rather than baked into the page. */
@@ -246,6 +265,7 @@ fetch('lan.json', { cache: 'no-store' })
     // one than the terminal printed, the browser is serving cached code, which
     // is a thing that has happened and wasted a day.
     buildId = d.build || '';
+    log.info('build', { court: buildId, ip: d.ip });
     $('#build-chip').textContent = 'build ' + buildId;
     racket.hello(buildId);
     $('#qr').src = 'qr.svg?' + Date.now(); })
@@ -304,6 +324,7 @@ $('#rf').addEventListener('input', e => { sim.setRemap(+e.target.value); paintRe
 $('#nav').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const view = b.dataset.view;
+  log.info('view', { view });
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === view));
   // the drill and the test bench share one court, because they share one racket
@@ -311,7 +332,13 @@ $('#nav').addEventListener('click', e => {
   $('.bar').hidden = view !== 'play';
   $('#lobby').hidden = view === 'test' || session;
   benchOpen = view === 'test';
-  bench.setActive(benchOpen);
+  try {
+    bench.setActive(benchOpen);
+  } catch (e) {
+    // a throw here used to leave the tab looking merely unresponsive
+    log.error('the bench failed to open', { message: e.message, stack: e.stack });
+    throw e;
+  }
   if (view === 'play' && !session) paintLobby();
   if (view === 'coach') renderCoach();
   if (view === 'review') renderReview();
@@ -461,12 +488,43 @@ function renderCoach() {
 
 const bench = createBench({ sim, racket, $ });
 
+/* The log, on the page.
+ *
+ * It lives on the Test tab because that is where something is usually going
+ * wrong, and it has a copy button because the useful thing to do with it is send
+ * it to someone who can read it. */
+const logBox = $('#log-lines');
+const paintLine = (l) => {
+  const row = document.createElement('div');
+  row.className = 'lg lg-' + l.level;
+  row.textContent = `${l.t} ${l.level.padEnd(5)} ${l.source.padEnd(7)} ${l.msg}`
+    + (l.data === undefined ? '' : '  ' + JSON.stringify(l.data));
+  logBox.append(row);
+  while (logBox.childElementCount > 300) logBox.firstElementChild.remove();
+  logBox.scrollTop = logBox.scrollHeight;
+};
+onLine(paintLine);
+$('#log-verbose').addEventListener('change', e => {
+  setVerbose(e.target.checked);
+  log.info('verbose logging', { on: isVerbose() });
+});
+$('#log-copy').addEventListener('click', async () => {
+  const text = asText();
+  try { await navigator.clipboard.writeText(text); $('#log-copy').textContent = 'Copied'; }
+  catch { logBox.focus(); getSelection().selectAllChildren(logBox);
+          $('#log-copy').textContent = 'Select and copy'; }
+  setTimeout(() => { $('#log-copy').textContent = 'Copy the log'; }, 2000);
+});
+$('#log-clear').addEventListener('click', () => { logBox.innerHTML = ''; });
+
 // exposed so the behaviour can be inspected from the console and by tools/shots.mjs.
 // startSession is here so the behaviour checks can arm the drill without a phone.
 window.shadow = { sim, ps, observe,
                   startSession: () => { keyboardOnly = true; paintLobby(); startSession('court'); },
                   stopSession: () => stopSession(null, 'court'),
                   get session() { return session; } };
+
+log.info('court booted', { url: location.href, agent: navigator.userAgent.slice(0, 60) });
 
 /* boot. The court shows the lobby and waits; it does not feed a shuttle at a player
    who has not said they are ready. */

@@ -31,18 +31,35 @@ const startTake = (label = 'take') => {
   const file = join(DIR, `${stamp}_${slug}.jsonl`);
   take = { label, file, started: Date.now(), n: 0, stream: createWriteStream(file) };
   take.stream.write(JSON.stringify({ meta: true, label, started: take.started }) + '\n');
-  console.log(`recording  ${file}`);
+  note('relay', 'info', 'recording', { file });
   return file;
 };
 
 let lastFile = null;
+let lastApp = null;   // which build the phone said it was
+
+/* Everything either end says, in one file.
+ *
+ * The relay is the only part that sees both ends and has a filesystem, so it is
+ * where the session log belongs. recordings/session.log survives the page being
+ * reloaded, which the in-page log does not. */
+mkdirSync(DIR, { recursive: true });
+const logFile = join(DIR, 'session.log');
+const started = Date.now();
+const note = (source, level, msg, data) => {
+  const t = ((Date.now() - started) / 1000).toFixed(2).padStart(7);
+  const line = `${t} ${level.padEnd(5)} ${source.padEnd(7)} ${msg}`
+             + (data === undefined ? '' : '  ' + JSON.stringify(data));
+  console.log(line);
+  try { appendFileSync(logFile, line + '\n'); } catch {}
+};
 
 const stopTake = () => {
   if (!take) return null;
   const { file, n, label, started } = take;
   take.stream.end();
   const secs = ((Date.now() - started) / 1000).toFixed(1);
-  console.log(`saved      ${file}  (${n} frames, ${secs}s, "${label}")`);
+  note('relay', 'info', 'take saved', { file, frames: n, seconds: +secs, label });
   lastFile = file;
   take = null;
   return { file, n };
@@ -60,16 +77,25 @@ wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     let m; try { m = JSON.parse(raw); } catch { return; }
 
+    // logs from either end land in the session file
+    if (m.type === 'log') {
+      note(m.source || 'remote', m.level || 'info', m.msg || '', m.data);
+      return;
+    }
+
     if (m.hello === 'racket') {
+      lastApp = m.app || null;
+      note('relay', 'info', 'racket connected', { app: lastApp });
       rackets.add(ws);
-      console.log(`racket connected  (${rackets.size} racket, ${courts.size} court)`);
-      for (const c of courts) c.send(JSON.stringify({ type: 'racket-online' }));
+
+      for (const c of courts) c.send(JSON.stringify({ type: 'racket-online', app: m.app || null }));
       return;
     }
     if (m.hello === 'court') {
       courts.add(ws);
-      console.log(`court connected   (${rackets.size} racket, ${courts.size} court)`);
-      ws.send(JSON.stringify({ type: rackets.size ? 'racket-online' : 'racket-offline' }));
+      note('relay', 'info', 'court connected', { rackets: rackets.size, courts: courts.size });
+      ws.send(JSON.stringify({ type: rackets.size ? 'racket-online' : 'racket-offline',
+                                app: lastApp }));
       return;
     }
     // the court drives recording; these never reach the phone
@@ -87,8 +113,8 @@ wss.on('connection', (ws) => {
         .replace(/\.jsonl$/, '');
       writeFileSync(`${base}.report.json`, JSON.stringify(m.stats, null, 2));
       appendFileSync(join(DIR, 'summary.txt'), (m.line || '') + '\n');
-      console.log(`report     ${base}.report.json`);
-      console.log(`           ${m.line || ''}`);
+      note('relay', 'info', 'report saved', { file: `${base}.report.json` });
+      note('relay', 'info', m.line || '');
       return;
     }
 
@@ -109,7 +135,7 @@ wss.on('connection', (ws) => {
       for (const c of courts) if (c.readyState === 1)
         c.send(JSON.stringify({ type: 'racket-offline' }));
     }
-    console.log(`disconnect        (${rackets.size} racket, ${courts.size} court)`);
+    note('relay', 'warn', 'disconnect', { rackets: rackets.size, courts: courts.size });
   });
 });
 

@@ -15,6 +15,9 @@
 // The rings are still drawn, but only as a picture of where the movement goes.
 
 import { summarise, oneLine } from './takestats.js';
+import { logger } from './log.js';
+
+const log = logger('bench');
 
 const COUNT_IN = 3;    // seconds between pressing go and the recording starting
 const GAP = 1200;      // ms before the next movement is offered
@@ -101,13 +104,15 @@ export function createBench({ sim, racket, $ }) {
     start: $('#t-start'), stop: $('#t-stop'), name: $('#t-name'), say: $('#t-say'),
     dots: $('#t-dots'), live: $('#t-live'), list: $('#t-list'), done: $('#t-done'),
     now: $('#t-now'), res: $('#t-res'), resBody: $('#t-res-body'), big: $('#t-big'),
-    count: $('#t-count'), press: $('#t-press'),
+    count: $('#t-count'), press: $('#t-press'), diag: $('#t-diag'),
   };
   el.list.innerHTML = TESTS.map(t => `<li id="tl-${t.id}">${t.name}</li>`).join('');
 
   /* ---------- telling the phone, and the court, where we are ---------- */
   function announce() {
     const t = TESTS[ti];
+    log.info('announce', { phase, movement: t?.id, rep: k + 1, count: countLeft,
+                           phone: racket.online });
     racket.bench({
       state: phase, n: ti + 1, total: TESTS.length, rep: k + 1, reps: REPS,
       name: t ? t.name : '', say: t ? t.say : '', count: countLeft,
@@ -161,6 +166,7 @@ export function createBench({ sim, racket, $ }) {
 
   /* ---------- the run ---------- */
   function begin() {
+    log.info('begin pressed on the court');
     results.length = 0;
     ti = 0; k = 0; phase = 'armed';
     el.done.hidden = true;
@@ -174,6 +180,7 @@ export function createBench({ sim, racket, $ }) {
   }
 
   function press() {               // the phone's button, whatever it means right now
+    log.info('bench button', { phase });
     if (phase === 'armed') return countIn();
     if (phase === 'recording') return stopTake('done');
     if (phase === 'finished') return begin();
@@ -193,6 +200,7 @@ export function createBench({ sim, racket, $ }) {
   }
 
   function startTake() {
+    log.info('recording started', { movement: TESTS[ti].id, rep: k + 1 });
     phase = 'recording';
     run = { samples: [], file: null, t0: performance.now() };
     racket.record(true, `${ti + 1} ${TESTS[ti].id} r${k + 1}`);
@@ -200,7 +208,8 @@ export function createBench({ sim, racket, $ }) {
   }
 
   function stopTake(why) {
-    if (phase !== 'recording' || !run) return;
+    if (phase !== 'recording' || !run) { log.warn('stop ignored', { phase }); return; }
+    log.info('recording stopped', { why, samples: run.samples.length });
     const t = TESTS[ti];
     const stats = summarise(run.samples, t.track);
     stats.movement = t.id; stats.repetition = k + 1; stats.completed = why === 'done';
@@ -265,6 +274,15 @@ export function createBench({ sim, racket, $ }) {
 
   function tick() {
     raf = requestAnimationFrame(tick);
+    /* What the bench thinks is true, always on screen. Everything that has gone
+       wrong here has been invisible: a phone on an old bundle, a court that threw
+       before it told anyone, a tab that armed nothing. None of those can hide
+       behind a blank panel now. */
+    el.diag.innerHTML =
+      `phase <b>${phase}</b> &nbsp; movement <b>${ti + 1}/${TESTS.length}</b> rep <b>${k + 1}</b><br>`
+    + `relay <b>${racket.online ? 'frames arriving' : 'no frames'}</b> &nbsp; `
+    + `phone build <b>${racket.appBuild || 'not reported'}</b><br>`
+    + `takes saved <b>${results.length}</b>`;
     if (!racket.online) { el.live.textContent = 'phone offline'; return; }
     const st = racket.state;
     const shaft = [st.shaft.x, st.shaft.y, st.shaft.z];
@@ -301,6 +319,7 @@ export function createBench({ sim, racket, $ }) {
     press,
     noteRecording(m) { if (run && m.on && m.file) run.file = m.file; },
     setActive(on) {
+      log.info('tab', { open: on, phase });
       if (on) {
         if (!raf) raf = requestAnimationFrame(tick);
         // tell the phone the moment the tab opens, so it leaves the drill behind

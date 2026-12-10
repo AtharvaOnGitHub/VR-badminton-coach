@@ -18,12 +18,15 @@ case "$SSID" in
 esac
 SDK=$(node -e "console.log(require('./racket-app/package.json').dependencies.expo)" 2>/dev/null || echo "?")
 
-for P in 4178 4179 8081; do
-  if lsof -ti tcp:"$P" >/dev/null 2>&1; then
-    echo "  port $P is already in use. Run ./stop.sh first."
-    exit 1
-  fi
-done
+# Clear anything left from a previous run rather than refusing to start.
+# Refusing meant the old services kept running and kept serving the old code,
+# which is indistinguishable from a fix that did nothing.
+if lsof -ti tcp:4178 >/dev/null 2>&1 || lsof -ti tcp:4179 >/dev/null 2>&1 \
+   || lsof -ti tcp:8081 >/dev/null 2>&1; then
+  echo "  stopping what was already running..."
+  ./stop.sh | sed 's/^/  /'
+  sleep 0.6
+fi
 
 PIDS=()
 cleanup() {

@@ -14,6 +14,9 @@
 // everything below is measured as a rotation away from it.
 
 import * as THREE from '../vendor/three.module.js';
+import { logger } from './log.js';
+
+const log = logger('link');
 
 const SWING_FULL = 16;     // rad/s treated as a full-power swing
 
@@ -134,6 +137,7 @@ export function createRacket({ onSwing, onStatus, onHand, onCalibrated,
   let online = false;
   let refQ = null;                // the player's rest pose, as a quaternion
   let down = null;                // where gravity was at calibration, phone axes
+  let appBuild = null;            // which build the phone reported
   let hand = 'right';
   const state = {
     pitchDeg: 0, yawDeg: 0, w: 0, g: null, lastFrame: 0,
@@ -155,12 +159,14 @@ export function createRacket({ onSwing, onStatus, onHand, onCalibrated,
     try { ws?.close(); } catch {}
     onStatus?.('connecting');
     ws = new WebSocket(`ws://${host}:${port}`);
-    ws.onopen = () => { ws.send(JSON.stringify({ hello: 'court' })); onStatus?.('waiting'); };
-    ws.onclose = () => { online = false; onStatus?.('offline'); };
-    ws.onerror = () => { online = false; onStatus?.('error'); };
+    ws.onopen = () => { log.info('relay open', { host, port });
+                        ws.send(JSON.stringify({ hello: 'court' })); onStatus?.('waiting'); };
+    ws.onclose = () => { log.warn('relay closed'); online = false; onStatus?.('offline'); };
+    ws.onerror = () => { log.error('relay error', { host, port }); online = false; onStatus?.('error'); };
     ws.onmessage = (e) => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
-      if (m.type === 'racket-online')  { online = true;  onStatus?.('racket connected'); return; }
+      if (m.type === 'racket-online')  { online = true; appBuild = m.app || null;
+                                         onStatus?.('racket connected', m.app || null); return; }
       if (m.type === 'hand')        { hand = m.hand === 'left' ? 'left' : 'right';
                                       onHand?.(hand); return; }
       if (m.type === 'calibration') { setRef(m.ref); down = m.down || null;
@@ -201,7 +207,10 @@ export function createRacket({ onSwing, onStatus, onHand, onCalibrated,
 
   const setRef = (ref) => { refQ = restQuaternion(ref); };
 
-  const tell = (msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
+  const tell = (msg) => {
+    if (ws?.readyState === 1) { ws.send(JSON.stringify(msg)); log.trace('sent', msg); }
+    else log.warn('dropped, no relay', { type: msg.type });
+  };
 
   /* ---- what the court sends back to the phone ----
    *
@@ -227,6 +236,7 @@ export function createRacket({ onSwing, onStatus, onHand, onCalibrated,
     get state() { return state; },
     get hand() { return hand; },
     get calibrated() { return !!down; },
+    get appBuild() { return appBuild; },
     setHand(h) { hand = h === 'left' ? 'left' : 'right'; },
     /** Used when no phone is connected, so the court is still playable. */
     fallbackSwing: () => ({ pitchDeg: -12, yawDeg: 0, power: 0.75, w: 0, source: 'keyboard' }),

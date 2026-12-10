@@ -50,7 +50,20 @@ const CONNECT_TIMEOUT = 6000;   // ms before a silent connection is called faile
  * already fixed. The court sends its own build when they connect and the phone
  * shows both, so a mismatch is something you can see rather than something you
  * have to suspect. Bump this whenever the app changes. */
-const APP_BUILD = 'bench-1';
+const APP_BUILD = 'bench-2';
+
+/* The phone logs to the console and to the relay, so everything the system did
+   ends up in one place rather than on a device nobody can read. */
+const wire = { send: null };
+let logSeq = 0;
+function plog(level, msg, data) {
+  const line = `${String(++logSeq).padStart(4, '0')} ${level.padEnd(5)} phone   ${msg}`
+             + (data === undefined ? '' : '  ' + JSON.stringify(data));
+  (level === 'error' ? console.error : console.log)(line);
+  try { wire.send?.({ type: 'log', level, source: 'phone', msg, data }); } catch {}
+}
+const plogI = (m, d) => plog('info', m, d);
+const plogW = (m, d) => plog('warn', m, d);
 
 /* Which page to open on. Always the first one on a phone; the web build reads it
  * from the query string so the checks can walk every page. Three of the four need
@@ -189,6 +202,11 @@ export default function App() {
   const send = (msg) => {
     const sock = ws.current;
     if (sock && sock.readyState === 1) sock.send(JSON.stringify(msg));
+    else plogW('dropped, no link', { type: msg.type });
+  };
+  wire.send = (msg) => {
+    const sock = ws.current;
+    if (sock && sock.readyState === 1) sock.send(JSON.stringify(msg));
   };
 
   /* Connecting, with the state always visible.
@@ -209,6 +227,7 @@ export default function App() {
     try { ws.current?.close(); } catch {}
     setStatus('connecting');
     setFailure(null);
+    plogI('connecting', { host, app: APP_BUILD });
 
     const sock = new WebSocket(`ws://${host}:4179`);
     ws.current = sock;
@@ -239,11 +258,14 @@ export default function App() {
     sock.onopen = () => {
       if (!mine()) { try { sock.close(); } catch {} return; }
       clearTimeout(timer);
-      sock.send(JSON.stringify({ hello: 'racket' }));
+      // the build travels with the greeting, so the court can say when the
+      // phone is running an older bundle than the laptop is serving
+      sock.send(JSON.stringify({ hello: 'racket', app: APP_BUILD }));
       if (hand) sock.send(JSON.stringify({ type: 'hand', hand }));
       if (downRef.current) sock.send(JSON.stringify(
         { type: 'calibration', down: downRef.current }));
       setStatus('connected');
+      plogI('connected', { host, app: APP_BUILD });
       good();
       setPage((p) => (p === 0 ? 1 : p));
     };
@@ -282,9 +304,11 @@ export default function App() {
          the player is standing in the middle of the room and the phone is the
          only thing within reach. One button, whose meaning is whatever the
          current step needs it to be. */
-      if (m.type === 'court-build') { setCourtBuild(m.build || ''); return; }
+      if (m.type === 'court-build') { plogI('court build', { build: m.build });
+                                      setCourtBuild(m.build || ''); return; }
 
       if (m.type === 'bench') {
+        plogI('bench', { state: m.state, movement: m.name, rep: m.rep });
         const off = m.state === 'off' || !m.state;
         setBench(off ? null : m);
         if (m.state === 'recording') hit(0.5);
@@ -467,11 +491,13 @@ export default function App() {
     lastT.current = 0;
     setCal(down);
     good();
+    plogI('calibrated', { down: down.map(v => +v.toFixed(2)) });
     send({ type: 'calibration', down });
     setPage(3);
   };
 
-  const chooseHand = (h) => { tick(); setHand(h); send({ type: 'hand', hand: h }); setPage(2); };
+  const chooseHand = (h) => { tick(); plogI('hand', { hand: h }); setHand(h);
+                              send({ type: 'hand', hand: h }); setPage(2); };
 
   const ready = !!hand && !!cal && status === 'connected';
 
@@ -521,7 +547,8 @@ export default function App() {
           <Text style={s.benchSay}>{st === 'finished' ? '' : bench.say}</Text>
         </View>
         <Pressable style={[s.benchBtn, { backgroundColor: tint }]}
-          onPress={() => { tick(); send({ type: 'bench-go' }); }}
+          onPress={() => { tick(); plogI('bench button pressed', { state: st });
+                           send({ type: 'bench-go' }); }}
           disabled={st === 'counting'}>
           <Text style={s.benchBtnTxt}>{label}</Text>
         </Pressable>

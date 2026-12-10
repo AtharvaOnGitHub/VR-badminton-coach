@@ -216,11 +216,24 @@
       <div id="t-dots" class="dots"></div>
     </div>
     <div class="card">
-      <div class="k">Live</div>
+      <div class="k">Diagnostics</div>
+      <div class="s" id="t-diag">—</div>
+      <div class="k" style="margin-top:10px">Live</div>
       <div class="s" id="t-live">—</div>
       <div class="k" style="margin-top:10px">Tests</div>
       <ol class="tlist" id="t-list"></ol>
     </div>
+  </div>
+  <div class="stale" id="stale" hidden></div>
+  <div class="logbox">
+    <div class="logbar">
+      <strong>Log</strong>
+      <label class="switch"><input type="checkbox" id="log-verbose"> every frame</label>
+      <span class="grow"></span>
+      <button id="log-copy">Copy the log</button>
+      <button id="log-clear">Clear</button>
+    </div>
+    <pre id="log-lines"></pre>
   </div>
   <div class="tablewrap" id="t-res" hidden><table class="tres">
     <tr><th>Movement</th><th>Rate</th><th>Ratio</th><th>Swing share</th><th>Back to start</th>
@@ -253,6 +266,30 @@
   </div>
 </section>
 </main>
+<!-- Anything that throws, says so. Three rounds were lost to a page that
+     failed quietly and looked merely unresponsive. -->
+<div id="crash" hidden><strong>The court hit an error</strong><pre id="crash-msg"></pre>
+  <span>Tell me this text. Reload with Cmd+Shift+R first, in case it is stale code.</span></div>
+<script>
+  (function () {
+    const show = (what) => {
+      const box = document.getElementById('crash');
+      const msg = document.getElementById('crash-msg');
+      if (!box || !msg) return;
+      msg.textContent = (msg.textContent ? msg.textContent + '\n\n' : '') + what;
+      box.hidden = false;
+    };
+    addEventListener('error', (e) => show(
+      (e.error && e.error.stack) ? e.error.stack
+      : `${e.message}  (${e.filename}:${e.lineno})`));
+    addEventListener('unhandledrejection', (e) => show('Unhandled: ' + (e.reason?.stack || e.reason)));
+    // a module that fails to load fires an error event on the script tag itself
+    addEventListener('DOMContentLoaded', () => setTimeout(() => {
+      if (!window.shadow) show('src/app.js did not finish loading. '
+        + 'Something above it threw, or a file is missing.');
+    }, 2500));
+  })();
+</script>
 <script type="module" src="src/app.js"></script>
 </body>
 </html>
