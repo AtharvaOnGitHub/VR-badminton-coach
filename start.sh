@@ -4,6 +4,14 @@ set -uo pipefail
 cd "$(dirname "$0")"
 
 IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "127.0.0.1")
+SSID=$(networksetup -getairportnetwork en0 2>/dev/null | sed 's/^.*: //')
+case "$SSID" in
+  *802.1x*|*eduroam*|*ASK4*|*Guest*|*guest*)
+    WARN="  NOTE  \"$SSID\" is a managed network. These usually stop a phone from
+        reaching a laptop at all. If the app says it cannot reach this
+        machine, use the phone's hotspot instead." ;;
+  *) WARN="" ;;
+esac
 SDK=$(node -e "console.log(require('./racket-app/package.json').dependencies.expo)" 2>/dev/null || echo "?")
 
 for P in 4178 4179 8081; do
@@ -38,15 +46,18 @@ cat <<BANNER
               the QR code for this is on the court page
 
   On the phone:
-    1. open Expo Go and scan the QR below, or enter exp://$IP:8081
-    2. type  $IP  into the app's host box, then Connect
-    3. pick your hand, then calibrate with your arm relaxed
+    1. open Expo Go and scan the QR on the court page
+    2. tap Connect. The address is filled in for you
+    3. choose your hand, then hold the racket out in front to calibrate
 
-  If the phone cannot reach the laptop, university Wi-Fi is isolating
-  clients. Use the phone's hotspot, join the laptop to it, and re-run
-  this script to pick up the new IP.
+  If the phone cannot reach the laptop, this network is keeping its
+  devices apart. Shared and university Wi-Fi usually does. Turn on the
+  phone's hotspot, join the laptop to it, and re-run this script: it
+  picks up the new address and regenerates the QR code.
 
 BANNER
+
+[ -n "$WARN" ] && printf '%s\n\n' "$WARN"
 
 # the QR code and the address the phone needs, for the current network
 node tools/qr.mjs || echo "  (QR generation failed; the court will still run)"

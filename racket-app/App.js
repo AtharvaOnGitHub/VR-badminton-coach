@@ -25,6 +25,41 @@ import { DeviceMotion } from 'expo-sensors';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
 import * as Q from './quat';
+import Constants from 'expo-constants';
+
+/* The laptop's address, without anyone typing it.
+ *
+ * Expo Go is already talking to the development server on that machine, so the
+ * address is sitting in the app's own config. Asking the player to read it off a
+ * screen and retype it was the largest single cause of a failed connection, and it
+ * is information the phone already had. */
+const laptopAddress = () => {
+  const uri = Constants.expoConfig?.hostUri
+           || Constants.expoGoConfig?.debuggerHost
+           || '';
+  const host = String(uri).split(':')[0];
+  return /^[0-9a-zA-Z.\-]+$/.test(host) && host ? host : '';
+};
+
+const CONNECT_TIMEOUT = 6000;   // ms before a silent connection is called failed
+const PROBE_TIMEOUT = 3500;
+
+/* Which of the two things went wrong.
+ *
+ * The court page is served over HTTP on 4178 and the racket link is a socket on
+ * 4179. Asking for the page first separates "this phone cannot reach that laptop
+ * at all", which is a network between them, from "it can reach it but the relay
+ * is not answering", which is something on the laptop. Without that, every
+ * failure looks the same and the player has nothing to act on. */
+async function probeCourt(host) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), PROBE_TIMEOUT);
+  try {
+    const r = await fetch(`http://${host}:4178/lan.json?t=${Date.now()}`, { signal: ctl.signal });
+    return r.ok ? 'court-reachable' : 'court-odd';
+  } catch { return 'unreachable'; }
+  finally { clearTimeout(timer); }
+}
 
 const HZ = 60;
 const MIN_GAP_MS = 350;     // refractory period between swings
@@ -91,7 +126,7 @@ function Chrome({ page, alert, onBack, children }) {
 
 export default function App() {
   try { useKeepAwake(); } catch {}   // a nicety, and not worth a blank screen
-  const [host, setHost] = useState('10.114.198.229');
+  const [host, setHost] = useState(laptopAddress());
   const [status, setStatus] = useState('idle');
   const [peak, setPeak] = useState(0);
   const [swings, setSwings] = useState(0);
@@ -100,6 +135,7 @@ export default function App() {
   const [cal, setCal] = useState(null);            // rest pose, averaged
   const [calibrating, setCalibrating] = useState(false);
   const [hint, setHint] = useState('');
+  const [failure, setFailure] = useState(null);
   const [sens, setSens] = useState('normal');
   const [armed, setArmed] = useState(false);       // the drill is running
   const [alert, setAlert] = useState(null);        // { title, detail }
@@ -122,6 +158,7 @@ export default function App() {
   const gRest = useRef(null);
   const lastT = useRef(0);
   const calSince = useRef(0);
+  const statusRef = useRef('idle');
   const calibratingRef = useRef(false);
   const downRef = useRef(null);
 
@@ -130,22 +167,78 @@ export default function App() {
     if (sock && sock.readyState === 1) sock.send(JSON.stringify(msg));
   };
 
+  /* Connecting, with the state always visible.
+   *
+   * Three faults were in here. There was no timeout, so a connection that simply
+   * hung left the player watching the word "connecting" for over a minute with
+   * nothing to act on. The button stayed live, so tapping again opened a second
+   * socket while the first was still dying, and the two raced to set the status.
+   * And a socket closing was treated as a drill dropping out even when it had
+   * never opened.
+   *
+   * The pattern is the one Lecture 20 gives for tracking loss: signal the degraded
+   * state for as long as it is degraded, and say what the player can do about it.
+   */
   const connect = () => {
+    if (status === 'connecting') return;
     tick();
     try { ws.current?.close(); } catch {}
     setStatus('connecting');
+    setFailure(null);
+
     const sock = new WebSocket(`ws://${host}:4179`);
     ws.current = sock;
+    const mine = () => ws.current === sock;      // a superseded socket says nothing
+
+    const timer = setTimeout(() => {
+      if (!mine() || sock.readyState === 1) return;
+      try { sock.close(); } catch {}
+      setStatus('failed');
+      wrong();
+      if (!host) {
+        setFailure('No address yet. Open the court page on the laptop and type the '
+                 + 'address it shows next to the QR code.');
+        return;
+      }
+      setFailure(`No answer from ${host}. Checking why\u2026`);
+      probeCourt(host).then((r) => {
+        setFailure(r === 'unreachable'
+          ? `This phone cannot reach ${host} at all. You are either on a different `
+            + `network, or this one keeps devices apart, which university and `
+            + `shared Wi-Fi usually does. Turn on your phone's hotspot, join the `
+            + `laptop to it, and use the address the court then shows.`
+          : `${host} is there, but nothing is answering on the racket port. Check `
+            + `the court is running: it starts the relay alongside itself.`);
+      });
+    }, CONNECT_TIMEOUT);
+
     sock.onopen = () => {
+      if (!mine()) { try { sock.close(); } catch {} return; }
+      clearTimeout(timer);
       sock.send(JSON.stringify({ hello: 'racket' }));
       if (hand) sock.send(JSON.stringify({ type: 'hand', hand }));
       if (downRef.current) sock.send(JSON.stringify(
         { type: 'calibration', down: downRef.current }));
       setStatus('connected');
+      good();
       setPage((p) => (p === 0 ? 1 : p));
     };
-    sock.onclose = () => { setStatus('disconnected'); stopSession('The link to the court dropped.'); };
-    sock.onerror = () => { setStatus('error — check the host and the network'); };
+    sock.onclose = () => {
+      if (!mine()) return;
+      clearTimeout(timer);
+      // only a connection that was up can be said to have dropped
+      if (statusRef.current === 'connected') {
+        setStatus('dropped');
+        setFailure('The court stopped answering. Check it is still open on the laptop.');
+        stopSession('The link to the court dropped.');
+      }
+    };
+    sock.onerror = () => {
+      if (!mine()) return;
+      clearTimeout(timer);
+      setStatus('failed');
+      setFailure(`Could not reach ${host || 'the laptop'} on this network.`);
+    };
     sock.onmessage = (e) => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
 
@@ -170,6 +263,7 @@ export default function App() {
   };
 
   useEffect(() => { sensRef.current = SENS[sens]; }, [sens]);
+  useEffect(() => { statusRef.current = status; }, [status]);
 
   const onFrame = (d) => {
       const r = d.rotation || { alpha: 0, beta: 0, gamma: 0 };
@@ -390,35 +484,57 @@ export default function App() {
    * say which hand, set the grip, then start. The last page is deliberately almost
    * empty, because by then the player is standing up with the phone in their hand
    * and should be looking at the court rather than reading. */
-  /* ---- 1. connect ---- */
-  if (page === 0) return (
-    <Chrome page={page} alert={alert}>
-      <Text style={s.h1}>Shadow Racket</Text>
-      <Text style={s.sub}>This phone is the racket. First, point it at the court.</Text>
+  /* ---- 1. connect ----
+   *
+   * One job on this page, stated once, at a size that can be read at arm's length.
+   * The state of the connection is the largest thing on it, because while it is
+   * the only thing happening it is the only thing worth showing. Nothing here
+   * talks about anything other than connecting.
+   */
+  const CONN = {
+    idle:       { tone: '#8b96a2', head: 'Not connected',  say: 'Tap connect when the court is open on your laptop.' },
+    connecting: { tone: '#e0a040', head: 'Connecting\u2026', say: 'Looking for the court.' },
+    connected:  { tone: '#3fd08a', head: 'Connected',      say: 'The court has your racket.' },
+    failed:     { tone: '#ff6b6b', head: 'No answer',      say: '' },
+    dropped:    { tone: '#ff6b6b', head: 'Lost the court', say: '' },
+  };
 
-      <View style={s.row}>
-        <View style={[s.dot, { backgroundColor: dot }]} />
-        <Text style={s.status}>{status}</Text>
-      </View>
+  if (page === 0) {
+    const c = CONN[status] || CONN.failed;
+    const busy = status === 'connecting';
+    return (
+      <Chrome page={page} alert={alert}>
+        <Text style={s.title}>Connect to the court</Text>
 
-      <Text style={s.label}>Laptop address</Text>
-      <TextInput style={s.input} value={host} onChangeText={setHost}
-        autoCapitalize="none" autoCorrect={false} keyboardType="numbers-and-punctuation"
-        placeholder="10.0.0.5" placeholderTextColor="#555" />
-      <Pressable style={s.btn} onPress={connect}>
-        <Text style={s.btnText}>{status === 'connected' ? 'Reconnect' : 'Connect'}</Text>
-      </Pressable>
-      <Text style={s.note}>
-        The court page shows this address next to its QR code. Everything stays on
-        your own network; nothing is sent anywhere else.
-      </Text>
-      {!sensorOk &&
-        <Text style={s.warnNote}>
-          This device reports no motion sensor, so it cannot act as a racket. The
-          court will still play from the keyboard.
-        </Text>}
-    </Chrome>
-  );
+        <View style={[s.state, { borderColor: c.tone }]}>
+          <View style={s.stateRow}>
+            <View style={[s.bigDot, { backgroundColor: c.tone }]} />
+            <Text style={[s.stateHead, { color: c.tone }]}>{c.head}</Text>
+          </View>
+          <Text style={s.stateSay}>{failure || c.say}</Text>
+        </View>
+
+        <Text style={s.fieldLabel}>Laptop address</Text>
+        <TextInput style={[s.input, busy && s.inputOff]} value={host} onChangeText={setHost}
+          editable={!busy}
+          autoCapitalize="none" autoCorrect={false} keyboardType="numbers-and-punctuation"
+          placeholder="192.168.0.10" placeholderTextColor="#4a545e" />
+
+        <Pressable style={[s.bigBtn, busy && s.bigBtnBusy,
+                           status === 'connected' && s.bigBtnDone]}
+          onPress={connect} disabled={busy}>
+          <Text style={[s.bigBtnTxt, busy && s.bigBtnTxtBusy]}>
+            {busy ? 'Connecting\u2026' : status === 'connected' ? 'Connected' : 'Connect'}
+          </Text>
+        </Pressable>
+
+        {!sensorOk &&
+          <Text style={s.warnNote}>
+            This device reports no motion sensor, so it cannot act as a racket.
+          </Text>}
+      </Chrome>
+    );
+  }
 
   /* ---- 2. hand ---- */
   if (page === 1) return (
@@ -663,6 +779,25 @@ const s = StyleSheet.create({
   handBig: { flex: 1, paddingVertical: 34, borderRadius: 12, backgroundColor: '#18222a',
              borderWidth: 1, borderColor: '#243039', alignItems: 'center' },
   em: { color: '#cfd8e2', fontWeight: '700' },
+
+  /* the connect page: few things, each big enough to read at arm's length */
+  title: { color: '#eef3f7', fontSize: 30, fontWeight: '800', letterSpacing: -0.4,
+           marginTop: 8, marginBottom: 22 },
+  state: { borderWidth: 1.5, borderRadius: 14, padding: 18, backgroundColor: '#121c25',
+           marginBottom: 30 },
+  stateRow: { flexDirection: 'row', alignItems: 'center' },
+  bigDot: { width: 14, height: 14, borderRadius: 7, marginRight: 11 },
+  stateHead: { fontSize: 21, fontWeight: '700' },
+  stateSay: { color: '#9fb0bf', fontSize: 14, lineHeight: 21, marginTop: 9 },
+  fieldLabel: { color: '#8b96a2', fontSize: 12, marginBottom: 7,
+                textTransform: 'uppercase', letterSpacing: 1 },
+  inputOff: { opacity: 0.45 },
+  bigBtn: { backgroundColor: '#2f8f5f', borderRadius: 12, paddingVertical: 19,
+            alignItems: 'center', marginTop: 16 },
+  bigBtnBusy: { backgroundColor: '#1b2730', borderWidth: 1, borderColor: '#2b3c4c' },
+  bigBtnDone: { backgroundColor: '#1b2e25', borderWidth: 1, borderColor: '#2f8f5f' },
+  bigBtnTxt: { color: '#fff', fontWeight: '800', fontSize: 19 },
+  bigBtnTxtBusy: { color: '#7e8a95' },
   warnNote: { color: '#e0a040', fontSize: 12, lineHeight: 18, marginTop: 14 },
 
   /* the start page: one thing on it */
