@@ -272,7 +272,9 @@
   <span>Tell me this text. Reload with Cmd+Shift+R first, in case it is stale code.</span></div>
 <script>
   (function () {
+    window.__early = [];
     const show = (what) => {
+      window.__early.push({ what });
       const box = document.getElementById('crash');
       const msg = document.getElementById('crash-msg');
       if (!box || !msg) return;

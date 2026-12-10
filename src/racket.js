@@ -228,10 +228,14 @@ export function createRacket({ onSwing, onStatus, onHand, onCalibrated,
   const bench = (payload) => tell({ type: 'bench', ...payload });
   /** Which build the court is, so the phone can show a mismatch rather than hide it. */
   const hello = (build) => tell({ type: 'court-build', build });
+  /** Court log lines, sent to the relay so they land in the session file. */
+  const sendLog = (line) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ type: 'log', ...line })); };
   const report = (payload) => tell({ type: 'report', ...payload });
 
   return {
     connect, contact, alertPhone, setSession, record, report, bench, hello,
+    log: sendLog,
+    get connected() { return ws?.readyState === 1; },
     get online() { return online && performance.now() - state.lastFrame < 2000; },
     get state() { return state; },
     get hand() { return hand; },

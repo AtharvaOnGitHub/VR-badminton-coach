@@ -44,8 +44,10 @@ let lastApp = null;   // which build the phone said it was
  * where the session log belongs. recordings/session.log survives the page being
  * reloaded, which the in-page log does not. */
 mkdirSync(DIR, { recursive: true });
-const logFile = join(DIR, 'session.log');
 const started = Date.now();
+// one file per run of the relay, so two sessions never read as one
+const sessionName = `session-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.log`;
+const logFile = join(DIR, sessionName);
 const note = (source, level, msg, data) => {
   const t = ((Date.now() - started) / 1000).toFixed(2).padStart(7);
   const line = `${t} ${level.padEnd(5)} ${source.padEnd(7)} ${msg}`
@@ -142,5 +144,6 @@ wss.on('connection', (ws) => {
 console.log(`\n  Racket relay listening on :${PORT}\n`);
 for (const ip of lanIPs()) console.log(`  phone should connect to:  ws://${ip}:${PORT}`);
 console.log(`\n  Takes are written to ./${DIR} when the court asks for one.`);
+console.log(`  This session's log:       ${logFile}`);
 console.log(`\n  If the phone cannot reach it, the network is probably isolating clients.`);
 console.log(`  Fix: turn on the phone's hotspot and join the laptop to it.\n`);

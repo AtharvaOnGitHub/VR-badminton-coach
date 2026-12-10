@@ -2,7 +2,7 @@ import { createSim } from './sim.js';
 import { createRacket } from './racket.js';
 import { observe } from './analysis.js';
 import { createBench } from './testbench.js';
-import { logger, asText, onLine, setVerbose, isVerbose } from './log.js';
+import { logger, asText, onLine, setVerbose, isVerbose, setSink } from './log.js';
 
 const log = logger('court');
 import { newPolicyState, step as policyStep, dismiss, unmute, setGlobalMute,
@@ -493,6 +493,29 @@ const bench = createBench({ sim, racket, $ });
  * It lives on the Test tab because that is where something is usually going
  * wrong, and it has a copy button because the useful thing to do with it is send
  * it to someone who can read it. */
+/* The court's log goes to disk, not just to the page.
+ *
+ * The relay is the only part with a filesystem, so every line is sent there and
+ * lands in the session file beside the phone's and the relay's own. Lines made
+ * before the relay is up are held and sent when it comes up, and the page tries
+ * to flush what is left when it is closed, so a session that ends in a crash
+ * still leaves a record. Nothing has to be copied out of a browser. */
+const pending = [];
+setSink((line) => { pending.push(line); });
+setInterval(() => {
+  if (!pending.length || !racket.connected) return;
+  for (const l of pending.splice(0, 60))
+    racket.log({ level: l.level, source: l.source, msg: l.msg, data: l.data });
+}, 400);
+addEventListener('beforeunload', () => {
+  for (const l of pending.splice(0))
+    racket.log({ level: l.level, source: l.source, msg: l.msg, data: l.data });
+  log.info('court closing');
+});
+
+// anything the early handler caught, before the modules were running
+for (const e of (window.__early || [])) log.error('before boot', e);
+
 const logBox = $('#log-lines');
 const paintLine = (l) => {
   const row = document.createElement('div');
