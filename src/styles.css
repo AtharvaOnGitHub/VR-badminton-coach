@@ -263,3 +263,26 @@ td.ok{color:var(--accent);font-weight:600}
 .key{display:inline-flex;align-items:center;gap:5px;margin-left:14px;white-space:nowrap}
 .key i{width:11px;height:11px;border-radius:50%;border:2.5px solid;display:inline-block}
 .k-live{border-color:#e0a040}.k-todo{border-color:#9aa7b4}.k-done{border-color:#3fd08a}
+
+/* the bench, read from across the room */
+.bigtest{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;padding:4vh 6vw;
+  background:linear-gradient(180deg,rgba(8,13,18,.88),rgba(8,13,18,.55) 45%,rgba(8,13,18,.88));
+  color:#eef3f7;pointer-events:none;z-index:4}
+.bigtest[hidden]{display:none}
+.bt-step{font-size:clamp(12px,1.5vw,16px);letter-spacing:.14em;text-transform:uppercase;
+  color:#8b96a2}
+.bt-name{margin:.2em 0 .25em;font-size:clamp(34px,7vw,86px);font-weight:800;
+  letter-spacing:-.02em;line-height:1}
+.bt-say{margin:0;max-width:24ch;font-size:clamp(16px,2.4vw,30px);line-height:1.35;
+  color:#c3ccd5}
+.bt-count{margin-top:.3em;font-size:clamp(90px,22vw,260px);font-weight:800;line-height:1;
+  color:#e0a040}
+.bt-count[hidden]{display:none}
+.bt-press{margin-top:1.4em;font-size:clamp(15px,2vw,24px);color:#8b96a2}
+.bt-press.rec{color:#ff7a7a;font-weight:700}
+.bt-press.rec::before{content:"";display:inline-block;width:.7em;height:.7em;
+  border-radius:50%;background:#ff3b30;margin-right:.5em;
+  animation:recpulse 1.1s ease-in-out infinite}
+@keyframes recpulse{0%,100%{opacity:1}50%{opacity:.25}}
+#test.running .tgrid{opacity:.5}

@@ -148,6 +148,7 @@ export default function App() {
   const [calibrating, setCalibrating] = useState(false);
   const [hint, setHint] = useState('');
   const [failure, setFailure] = useState(null);
+  const [bench, setBench] = useState(null);   // what the test bench is doing, or null
   const [sens, setSens] = useState('normal');
   const [armed, setArmed] = useState(false);       // the drill is running
   const [alert, setAlert] = useState(null);        // { title, detail }
@@ -264,6 +265,18 @@ export default function App() {
         setAlert({ title: m.title || 'Stopped', detail: m.detail || '' });
         setArmed(false); armedRef.current = false;
         wrong();
+        return;
+      }
+
+      /* The bench. The court says where it is and the phone shows it, because
+         the player is standing in the middle of the room and the phone is the
+         only thing within reach. One button, whose meaning is whatever the
+         current step needs it to be. */
+      if (m.type === 'bench') {
+        const off = m.state === 'off' || !m.state;
+        setBench(off ? null : m);
+        if (m.state === 'recording') hit(0.5);
+        if (m.state === 'finished') good();
         return;
       }
 
@@ -467,6 +480,43 @@ export default function App() {
 
   const dot = { idle: '#888', connecting: '#e0a040', connected: '#3fd08a' }[status] || '#ff6b6b';
   const S = SENS[sens];
+
+  /* ---------------- the test bench ----------------
+   *
+   * One screen, one button. What the button does depends on the step, and the
+   * step is shown above it, so there is never a question of what pressing it
+   * will do. Everything is sized to be read and hit without looking carefully:
+   * the player is holding this at their side in the middle of a room. */
+  if (bench) {
+    const st = bench.state;
+    const label = st === 'armed' ? 'Start' : st === 'counting' ? String(bench.count)
+                : st === 'recording' ? 'Stop' : st === 'finished' ? 'Again' : '';
+    const tint = st === 'recording' ? '#8f2f2f' : st === 'counting' ? '#8a6a20'
+               : st === 'finished' ? '#2f5f8f' : '#2f8f5f';
+    const sub = st === 'armed' ? 'Press when you are in position'
+              : st === 'counting' ? 'Get ready'
+              : st === 'recording' ? 'Recording. Press to finish'
+              : st === 'finished' ? 'All movements recorded' : '';
+    return (
+      <View style={s.page}>
+        <StatusBar barStyle="light-content" />
+        <View style={s.benchTop}>
+          <Text style={s.benchStep}>
+            {st === 'finished' ? 'Done'
+              : `Movement ${bench.n} of ${bench.total}  \u00b7  rep ${bench.rep} of ${bench.reps}`}
+          </Text>
+          <Text style={s.benchName}>{st === 'finished' ? 'Finished' : bench.name}</Text>
+          <Text style={s.benchSay}>{st === 'finished' ? '' : bench.say}</Text>
+        </View>
+        <Pressable style={[s.benchBtn, { backgroundColor: tint }]}
+          onPress={() => { tick(); send({ type: 'bench-go' }); }}
+          disabled={st === 'counting'}>
+          <Text style={s.benchBtnTxt}>{label}</Text>
+        </Pressable>
+        <Text style={s.benchSub}>{sub}</Text>
+      </View>
+    );
+  }
 
   /* ---------------- playing ---------------- */
   if (armed) {
@@ -838,4 +888,17 @@ const s = StyleSheet.create({
   readyNote: { color: '#8b96a2', fontSize: 13, lineHeight: 19, marginTop: 30,
                textAlign: 'center' },
   readyActs: { flexDirection: 'row', gap: 12, paddingHorizontal: 22, marginBottom: 40 },
+
+  /* the bench screen */
+  benchTop: { paddingTop: 72, paddingHorizontal: 26 },
+  benchStep: { color: '#8b96a2', fontSize: 12, letterSpacing: 1.4,
+               textTransform: 'uppercase', fontWeight: '700' },
+  benchName: { color: '#eef3f7', fontSize: 34, fontWeight: '800', marginTop: 6,
+               letterSpacing: -0.5 },
+  benchSay: { color: '#9fb0bf', fontSize: 15, lineHeight: 22, marginTop: 12 },
+  benchBtn: { flex: 1, marginHorizontal: 26, marginTop: 28, borderRadius: 22,
+              alignItems: 'center', justifyContent: 'center' },
+  benchBtnTxt: { color: '#fff', fontSize: 64, fontWeight: '800', letterSpacing: -1 },
+  benchSub: { color: '#8b96a2', fontSize: 14, textAlign: 'center',
+              marginTop: 16, marginBottom: 44, paddingHorizontal: 26 },
 });

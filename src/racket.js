@@ -128,7 +128,8 @@ function fromRelative(rel, hand, shaft, normal, down = null) {
 }
 
 export function createRacket({ onSwing, onStatus, onHand, onCalibrated,
-                               onSession, onFeed, onRecording, onFrame } = {}) {
+                               onSession, onFeed, onRecording, onFrame,
+                               onBenchGo } = {}) {
   let ws = null;
   let online = false;
   let refQ = null;                // the player's rest pose, as a quaternion
@@ -171,6 +172,8 @@ export function createRacket({ onSwing, onStatus, onHand, onCalibrated,
       if (m.type === 'feed')        { onFeed?.(); return; }
       // the relay answers a record request with the file it opened
       if (m.type === 'recording')   { onRecording?.(m); return; }
+      // the player's thumb on the phone drives the test bench
+      if (m.type === 'bench-go')    { onBenchGo?.(); return; }
       if (m.type === 'frame' || m.type === 'swing') {
         if (m.ref && !refQ) setRef(m.ref);       // phone re-sends its reference
         if (m.down && !down) down = m.down;
@@ -212,10 +215,12 @@ export function createRacket({ onSwing, onStatus, onHand, onCalibrated,
   const alertPhone = (title, detail) => tell({ type: 'alert', title, detail });
   const setSession = (on) => tell({ type: 'session', on });
   const record = (on, label) => tell({ type: 'record', on, label });
+  /** Tell the phone what the bench is doing, so it can show it. */
+  const bench = (payload) => tell({ type: 'bench', ...payload });
   const report = (payload) => tell({ type: 'report', ...payload });
 
   return {
-    connect, contact, alertPhone, setSession, record, report,
+    connect, contact, alertPhone, setSession, record, report, bench,
     get online() { return online && performance.now() - state.lastFrame < 2000; },
     get state() { return state; },
     get hand() { return hand; },

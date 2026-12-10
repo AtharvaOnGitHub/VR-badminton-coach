@@ -5,16 +5,19 @@
 // movement starts its own recording, gates on waypoints the player steers the
 // racket through, and stops the recording when the last one is cleared.
 //
-// A waypoint is a DIRECTION, not a place. The racket's shaft (or its face, for the
-// wrist tests) has to point within TOL of it and stay there for HOLD. That is what
-// makes the tests independent of where the player is standing.
+// The PHONE drives it. The player is standing in the middle of the room with the
+// phone in their hand, so every control that matters is under their thumb: one
+// press counts in and starts recording, the next stops it and offers the following
+// movement. The court is a display.
+//
+// An earlier version gated on waypoints, which the player had to chase while also
+// trying to perform the movement cleanly. That tested their aim, not the racket.
+// The rings are still drawn, but only as a picture of where the movement goes.
 
 import { summarise, oneLine } from './takestats.js';
 
-const TOL = 22;        // degrees. Generous: this is a sensor test, not a skill test
-const HOLD = 220;      // ms the direction must be held before a waypoint clears
-const LIMIT = 25000;   // ms before a movement gives up and moves on
-const GAP = 1800;      // ms between movements
+const COUNT_IN = 3;    // seconds between pressing go and the recording starting
+const GAP = 1200;      // ms before the next movement is offered
 // Repetitions of each movement, so one run gives a spread rather than a reading.
 // The behaviour checks drive the bench with ?reps=1, because they are testing the
 // gating rather than gathering evidence.
@@ -22,8 +25,6 @@ const REPS = Math.max(1, Math.min(10,
   Number(new URLSearchParams(location.search).get('reps')) || 3));
 
 const U = (x, y, z) => { const n = Math.hypot(x, y, z) || 1; return [x/n, y/n, z/n]; };
-const DOT = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
-const ANG = (a, b) => Math.acos(Math.max(-1, Math.min(1, DOT(a, b)))) * 180 / Math.PI;
 
 /* Court axes: +x to the player's racket side, +y up, -z towards the net.
    At the rest pose the shaft points (0,0,-1) and the strings face (-1,0,0).
@@ -87,78 +88,162 @@ export const TESTS = [
 
 
 export function createBench({ sim, racket, $ }) {
-  let run = null;      // { ti, pi, since, t0, samples, file }
+  /* idle -> armed -> counting -> recording -> armed(next) -> ... -> finished */
+  let phase = 'idle';
+  let ti = 0, k = 0;          // movement index, repetition index
+  let run = null;             // { samples, file, t0 }
+  let countLeft = 0, countTimer = null;
   let raf = 0;
-  const results = [];  // one summary per movement, kept for the page
+  const results = [];
 
   const el = {
     start: $('#t-start'), stop: $('#t-stop'), name: $('#t-name'), say: $('#t-say'),
     dots: $('#t-dots'), live: $('#t-live'), list: $('#t-list'), done: $('#t-done'),
-    now: $('#t-now'), res: $('#t-res'), resBody: $('#t-res-body'),
+    now: $('#t-now'), res: $('#t-res'), resBody: $('#t-res-body'), big: $('#t-big'),
+    count: $('#t-count'), press: $('#t-press'),
   };
-
   el.list.innerHTML = TESTS.map(t => `<li id="tl-${t.id}">${t.name}</li>`).join('');
 
-  const paintDots = () => {
-    if (!run) { el.dots.innerHTML = ''; return; }
-    const pts = TESTS[run.ti].points;
-    el.dots.innerHTML = pts.map((p, i) =>
-      `<span class="dot ${i < run.pi ? 'done' : i === run.pi ? 'live' : ''}">${p.label}</span>`
-    ).join('');
-  };
+  /* ---------- telling the phone, and the court, where we are ---------- */
+  function announce() {
+    const t = TESTS[ti];
+    racket.bench({
+      state: phase, n: ti + 1, total: TESTS.length, rep: k + 1, reps: REPS,
+      name: t ? t.name : '', say: t ? t.say : '', count: countLeft,
+    });
+    paint();
+  }
 
-  const showTest = () => {
-    const t = TESTS[run.ti];
+  function paint() {
+    const t = TESTS[ti];
+    const running = phase !== 'idle' && phase !== 'finished';
+    $('#test').classList.toggle('running', running);
+    el.big.hidden = !running;
+    if (running && t) {
+      el.big.querySelector('.bt-step').textContent =
+        `Movement ${ti + 1} of ${TESTS.length}  ·  repetition ${k + 1} of ${REPS}`;
+      el.big.querySelector('.bt-name').textContent = t.name;
+      el.big.querySelector('.bt-say').textContent = t.say;
+    }
+    el.count.hidden = phase !== 'counting';
+    el.count.textContent = countLeft;
+    el.press.textContent =
+      phase === 'armed'     ? 'Press the button on your phone when you are ready'
+    : phase === 'counting'  ? 'Get into position'
+    : phase === 'recording' ? 'Recording. Press the phone again when you have finished'
+    : '';
+    el.press.className = 'bt-press' + (phase === 'recording' ? ' rec' : '');
     el.now.querySelector('.k').textContent =
-      `Movement ${run.ti + 1} of ${TESTS.length}  \u00b7  repetition ${run.k + 1} of ${REPS}`;
-    el.name.textContent = t.name;
-    el.say.textContent = t.say;
+      phase === 'idle' ? 'Not running' : phase === 'finished' ? 'Finished'
+      : `Movement ${ti + 1} of ${TESTS.length}`;
+    el.name.textContent = t && phase !== 'idle' ? t.name : '—';
+    el.say.textContent = t && phase !== 'idle' ? t.say : 'Open this tab with your phone connected.';
     for (const x of TESTS) $(`#tl-${x.id}`).className = '';
-    $(`#tl-${t.id}`).className = 'live';
+    if (t && phase !== 'idle' && phase !== 'finished') $(`#tl-${t.id}`).className = 'live';
+    for (const r of results) $(`#tl-${r.id}`).className = r.why === 'done' ? 'done' : 'gaveup';
+    el.start.disabled = running;
+    el.stop.disabled = !running;
+    showPath();
+  }
+
+  /** The rings are a picture of the movement, not a gate. */
+  function showPath() {
+    const t = TESTS[ti];
+    if (!t || phase === 'idle' || phase === 'finished') return sim.setCheckpoints([]);
     sim.setCheckpoints(t.points.map(p => ({ dir: p.dir, kind: t.track })));
-    t.points.forEach((_, i) => sim.setCheckpointState(i, i === 0 ? 'live' : 'todo'));
-    paintDots();
-  };
+    t.points.forEach((_, i) => sim.setCheckpointState(i, 'live'));
+    el.dots.innerHTML = t.points.map(p => `<span class="dot">${p.label}</span>`).join('');
+  }
 
-  const startTest = (ti, k = 0) => {
-    run = { ti, k, pi: 0, since: 0, t0: performance.now(), samples: [], file: null };
-    showTest();
+  /* ---------- the run ---------- */
+  function begin() {
+    if (!racket.online) {
+      el.say.textContent = 'No phone is connected. Set it up on the Drill tab first; '
+                         + 'the bench uses the same racket.';
+      return;
+    }
+    results.length = 0;
+    ti = 0; k = 0; phase = 'armed';
+    el.done.hidden = true;
+    sim.setView('mirror');
+    goFullScreen();
+    announce();
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+
+  function press() {               // the phone's button, whatever it means right now
+    if (phase === 'armed') return countIn();
+    if (phase === 'recording') return stopTake('done');
+    if (phase === 'finished') return begin();
+  }
+
+  function countIn() {
+    phase = 'counting';
+    countLeft = COUNT_IN;
+    announce();
+    clearInterval(countTimer);
+    countTimer = setInterval(() => {
+      countLeft -= 1;
+      if (countLeft > 0) return announce();
+      clearInterval(countTimer);
+      startTake();
+    }, 1000);
+  }
+
+  function startTake() {
+    phase = 'recording';
+    run = { samples: [], file: null, t0: performance.now() };
     racket.record(true, `${ti + 1} ${TESTS[ti].id} r${k + 1}`);
-  };
+    announce();
+  }
 
-  const finishTest = (why) => {
-    if (!run) return;
-    const t = TESTS[run.ti];
-
-    // The bench works out its own verdict and saves it. The numbers are the whole
-    // point of running the set, so they should not need a second program.
+  function stopTake(why) {
+    if (phase !== 'recording' || !run) return;
+    const t = TESTS[ti];
     const stats = summarise(run.samples, t.track);
-    // the report carries what it is OF, so the aggregate can group without guessing
-    stats.movement = t.id;
-    stats.repetition = run.k + 1;
-    stats.completed = why === 'done';
-    const label = `${run.ti + 1} ${t.id} r${run.k + 1}`;
+    stats.movement = t.id; stats.repetition = k + 1; stats.completed = why === 'done';
+    const label = `${ti + 1} ${t.id} r${k + 1}`;
     const line = oneLine(label, stats);
-    results.push({ id: t.id, name: t.name, k: run.k, why, stats, line });
+    results.push({ id: t.id, name: t.name, k, why, stats, line });
     racket.record(false);
     racket.report({ label, file: run.file, stats, line });
+    run = null;
     renderResults();
 
-    $(`#tl-${t.id}`).className = why === 'done' ? 'done' : 'gaveup';
-    const here = run.ti, k = run.k;
-    const more = k + 1 < REPS;
-    const next = more ? here : here + 1;
-    const nextK = more ? k + 1 : 0;
-    run = null;
+    // next repetition, or next movement, or done
+    if (k + 1 < REPS) { k += 1; }
+    else if (ti + 1 < TESTS.length) { ti += 1; k = 0; }
+    else { return finish(); }
+    phase = 'armed';
+    setTimeout(announce, GAP);
+    announce();
+  }
+
+  function finish() {
+    phase = 'finished';
     sim.setCheckpoints([]);
-    if (next < TESTS.length) {
-      el.name.textContent = more ? 'Again, in a moment' : 'Next movement in a moment';
-      el.say.textContent = TESTS[next].say;
-      el.dots.innerHTML = '';
-      setTimeout(() => { if (el.start.disabled) startTest(next, nextK); }, GAP);
-    } else {
-      stop(true);
-    }
+    el.done.hidden = false;
+    el.done.innerHTML = 'Every movement recorded. The numbers are in the table above '
+      + 'and saved to <code>recordings/</code>.';
+    leaveFullScreen();
+    announce();
+  }
+
+  function stop() {
+    clearInterval(countTimer);
+    if (phase === 'recording') racket.record(false);
+    phase = 'idle'; run = null;
+    sim.setCheckpoints([]);
+    leaveFullScreen();
+    announce();
+  }
+
+  const goFullScreen = () => {
+    const stage = document.querySelector('.stage');
+    if (!document.fullscreenElement) stage.requestFullscreen?.().catch(() => {});
+  };
+  const leaveFullScreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   };
 
   function tick() {
@@ -167,77 +252,19 @@ export function createBench({ sim, racket, $ }) {
     const st = racket.state;
     const shaft = [st.shaft.x, st.shaft.y, st.shaft.z];
     const face = [st.normal.x, st.normal.y, st.normal.z];
-    if (run) run.samples.push({ t: performance.now(), shaft, face, w: st.w, g: st.g ?? null });
     el.live.textContent =
       `shaft ${shaft.map(v => v.toFixed(2)).join(', ')}   `
     + `face ${face.map(v => v.toFixed(2)).join(', ')}   ${st.w.toFixed(1)} rad/s`;
-    if (!run) return;
-
-    const t = TESTS[run.ti];
-    const pt = t.points[run.pi];
-    const live = t.track === 'face' ? face : shaft;
-    const want = sim.checkpointDir(pt.dir);
-    const off = ANG(live, want);
-
-    const now = performance.now();
-    // show the approach on the ring itself, so the player can see they are near
-    sim.setCheckpointAim(run.pi, off, run.since ? Math.min(1, (now - run.since) / HOLD) : 0);
-    if (off < TOL) {
-      if (!run.since) run.since = now;
-      if (now - run.since >= HOLD) {
-        sim.setCheckpointState(run.pi, 'done');
-        run.pi++; run.since = 0; run.t0 = now;
-        if (run.pi >= t.points.length) return finishTest('done');
-        sim.setCheckpointState(run.pi, 'live');
-        paintDots();
-      }
-    } else {
-      run.since = 0;
-    }
-
-    const held = t.hold === 'shaft' ? ANG(shaft, sim.checkpointDir([0, 0, -1])) : null;
-    el.say.textContent = `${t.say}\n\nNow: ${pt.label} — ${off.toFixed(0)}° away`
-      + (held !== null && held > 45 ? `  (your arm has moved ${held.toFixed(0)}°, keep it still)` : '');
-
-    if (now - run.t0 > LIMIT) finishTest('timeout');
+    if (phase === 'recording' && run)
+      run.samples.push({ t: performance.now(), shaft, face, w: st.w, g: st.g ?? null });
   }
 
-  function start() {
-    if (!racket.online) {
-      el.say.textContent = 'No phone is connected. Set it up on the Drill tab first, '
-                         + 'then come back; the test bench uses the same racket.';
-      return;
-    }
-    el.done.hidden = true;
-    el.start.disabled = true;
-    sim.setView('mirror');
-    startTest(0);
-    if (!raf) raf = requestAnimationFrame(tick);
-  }
-
-  function stop(completed = false) {
-    if (run) racket.record(false);
-    run = null;
-    sim.setCheckpoints([]);
-    el.start.disabled = false;
-    el.dots.innerHTML = '';
-    el.name.textContent = completed ? 'Set complete' : 'Stopped';
-    el.now.querySelector('.k').textContent = 'Not running';
-    el.say.textContent = completed
-      ? 'Every movement was recorded separately.'
-      : 'Stopped. Nothing after this point was recorded.';
-    el.done.hidden = !completed;
-    el.done.innerHTML = 'Numbers are in the table above and saved to '
-      + '<code>recordings/summary.txt</code> with a full report beside each take.';
-  }
-
-  /** The verdict, on the page, as each movement finishes. */
   function renderResults() {
     const rows = results.map(r => {
       const s = r.stats, v = s.ok ? s.verdict[0] : { kind: 'nodata', say: s.reason };
       if (!s.ok) return `<tr><td>${r.name} <em>r${r.k + 1}</em></td><td colspan="5">${v.say}</td></tr>`;
       return `<tr class="v-${v.kind}">
-        <td>${r.name} <em>r${r.k + 1}</em>${r.why === 'done' ? '' : ' <em>(timed out)</em>'}</td>
+        <td>${r.name} <em>r${r.k + 1}</em></td>
         <td>${s.hz} Hz</td>
         <td><strong>${s.ratio}</strong></td>
         <td>${s.swingShare === null ? '&mdash;' : (s.swingShare * 100).toFixed(0) + '%'}</td>
@@ -248,17 +275,23 @@ export function createBench({ sim, racket, $ }) {
     el.resBody.innerHTML = rows;
   }
 
-  el.start.addEventListener('click', start);
-  el.stop.addEventListener('click', () => stop(false));
+  el.start.addEventListener('click', begin);
+  el.stop.addEventListener('click', stop);
 
   return {
     get results() { return results; },
-    /** The relay answers a record request with the file it opened. */
+    /** The phone's button. */
+    press,
     noteRecording(m) { if (run && m.on && m.file) run.file = m.file; },
-    /** The bench only draws and listens while its tab is open. */
     setActive(on) {
-      if (on) { if (!raf) raf = requestAnimationFrame(tick); }
-      else { cancelAnimationFrame(raf); raf = 0; if (run) stop(false); }
+      if (on) {
+        if (!raf) raf = requestAnimationFrame(tick);
+        paint();
+      } else {
+        cancelAnimationFrame(raf); raf = 0;
+        if (phase !== 'idle' && phase !== 'finished') stop();
+        racket.bench({ state: 'off' });
+      }
     },
   };
 }

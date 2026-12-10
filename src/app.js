@@ -40,6 +40,7 @@ const racket = createRacket({
   },
   onSession: (on) => { on ? startSession('phone') : stopSession(null, 'phone'); },
   onFeed: () => { if (session) { clearTimeout(nextTimer); feedNext(); } },
+  onBenchGo: () => bench?.press(),
   onRecording: (m) => {
     bench?.noteRecording(m);
     recording = !!m.on;

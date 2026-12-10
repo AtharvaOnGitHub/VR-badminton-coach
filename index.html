@@ -49,6 +49,16 @@
       &nbsp; <kbd>P</kbd> freeze &nbsp; <kbd>Enter</kbd> next
     </div>
 
+    <!-- The test bench, laid out to be read from across the room. The player is
+         standing in the middle of the floor with the phone in their hand. -->
+    <div class="bigtest" id="t-big" hidden>
+      <div class="bt-step"></div>
+      <h2 class="bt-name"></h2>
+      <p class="bt-say"></p>
+      <div class="bt-count" id="t-count" hidden>3</div>
+      <div class="bt-press" id="t-press"></div>
+    </div>
+
     <!-- Harsh haptics never travel alone. Whenever the phone buzzes hard, this
          says what is wrong and what to do about it. -->
     <div class="alert" id="alert" hidden>
@@ -186,19 +196,16 @@
   <div class="rowhead">
     <h2>Test bench <span class="ro">same racket, same calibration</span></h2>
     <div>
-      <button id="t-start" class="primary">Run the set</button>
+      <button id="t-start" class="primary">Begin</button>
       <button id="t-stop">Stop</button>
     </div>
   </div>
-  <p class="hint">Four movements, three repetitions each, run back to back. Each one is
-    recorded on its own, with nothing to press while you are moving.</p>
-  <p class="hint"><strong>Take the racket head to the ring.</strong> The ring sits where
-    the head will be when the racket is pointing the right way, so steer the head into
-    it and hold it there for a moment.
-    <span class="key"><i class="k-live"></i>go here</span>
-    <span class="key"><i class="k-todo"></i>still to come</span>
-    <span class="key"><i class="k-done"></i>done</span>
-    The live ring brightens and closes up as you get near it.</p>
+  <p class="hint">Four movements, three repetitions each. Everything is driven from
+    the phone, because you will be standing in the middle of the room: one press
+    counts you in and starts recording, the next stops it and offers the following
+    movement. The court goes full screen and shows what to do.</p>
+  <p class="hint">The rings trace where the movement goes. They are a picture, not a
+    target, so there is nothing to chase: perform the movement slowly and in control.</p>
   <div class="tgrid">
     <div class="card" id="t-now">
       <div class="k">Not running</div>

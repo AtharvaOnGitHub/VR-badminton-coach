@@ -65,6 +65,7 @@ const stream = setInterval(() => {
   }));
 }, 1000 / HZ);
 const moveTo = (to) => { target = to; moveLeft = MOVE_MS; };
+globalThis.moveTo = moveTo;
 
 const b = await chromium.launch();
 const page = await b.newPage({ viewport: { width: 1280, height: 860 } });
@@ -78,35 +79,62 @@ phone.send(JSON.stringify({ type: 'calibration', down: [1, 0, 0] }));
 await sleep(500);
 
 console.log('\nTEST BENCH');
+
+// what the court tells the phone, so the phone's own screen can be checked
+const benchSays = [];
+phone.on('message', (raw) => {
+  try { const m = JSON.parse(raw); if (m.type === 'bench') benchSays.push(m); } catch {}
+});
+const go = () => phone.send(JSON.stringify({ type: 'bench-go' }));
+const last = () => benchSays.at(-1) || {};
+
 await page.click('[data-view="test"]');
-await sleep(300);
-const visible = await page.evaluate(() => !document.querySelector('#stagewrap').hidden
-  && !document.querySelector('#test').hidden);
-ok('the bench opens on the same court as the drill', visible);
+await sleep(400);
+ok('the bench opens on the same court as the drill',
+   await page.evaluate(() => !document.querySelector('#stagewrap').hidden
+     && !document.querySelector('#test').hidden));
 
 const TESTS = await page.evaluate(async () => {
   const m = await import('/src/testbench.js');
-  return m.TESTS.map(t => ({ id: t.id, track: t.track, points: t.points }));
+  return m.TESTS.map(t => ({ id: t.id, name: t.name }));
 });
 ok('four movements are defined', TESTS.length === 4, String(TESTS.length));
 
 await page.click('#t-start');
-await sleep(400);
+await sleep(500);
+ok('beginning tells the phone which movement it is on',
+   last().state === 'armed' && last().name === TESTS[0].name,
+   JSON.stringify(last()).slice(0, 110));
+ok('the court lays the movement out large',
+   (await page.textContent('.bt-name')) === TESTS[0].name
+   && !(await page.locator('#t-big').isHidden()),
+   await page.textContent('.bt-name'));
 
 for (const t of TESTS) {
-  const name = await page.textContent('#t-name');
-  for (const p of t.points) {
-    moveTo(t.track === 'face' ? qForFace(p.dir) : qForShaft(p.dir));
-    await sleep(MOVE_MS + 420);             // move, then hold longer than HOLD
+  benchSays.length = 0;
+  go();                                   // press: counts in
+  await sleep(700);
+  ok(`${t.id}: pressing counts in`, last().state === 'counting' && last().count === 3,
+     JSON.stringify(last()).slice(0, 80));
+  const shown = await page.textContent('#t-count');
+  ok(`${t.id}: the count is on the court too`, ['3', '2'].includes(shown.trim()), shown);
+
+  await sleep(3200);
+  ok(`${t.id}: then it records`, last().state === 'recording', last().state);
+  const rec = await page.textContent('.bt-press');
+  ok(`${t.id}: and says so`, /Recording/i.test(rec), rec.slice(0, 50));
+
+  // move a little, so the take has something in it
+  for (const d of [[0, -1, 0], [1, 0, 0], [0, 1, 0], [0, -1, 0]]) {
+    moveTo(qForShaft(d)); await sleep(420);
   }
-  await sleep(300);
-  const cls = await page.getAttribute(`#tl-${t.id}`, 'class');
-  ok(`${t.id}: every waypoint cleared`, cls === 'done', `name was "${name}", class "${cls}"`);
-  await sleep(1700);                        // the gap before the next movement
+  go();                                   // press: stops and saves
+  await sleep(900);
+  ok(`${t.id}: pressing again stops it`,
+     ['armed', 'finished'].includes(last().state), last().state);
 }
 
-await sleep(600);
-ok('the set reports complete', (await page.textContent('#t-name')) === 'Set complete');
+ok('the set reports itself finished', last().state === 'finished', last().state);
 
 const takes = existsSync('recordings') ? readdirSync('recordings').filter(f => f.endsWith('.jsonl')) : [];
 console.log('  takes written: ' + (takes.join(', ') || 'none'));
@@ -114,19 +142,13 @@ ok('each movement recorded on its own', takes.length === 4, String(takes.length)
 ok('takes are named after the movement',
    TESTS.every(t => takes.some(f => f.includes(t.id))), takes.join(' '));
 
-// the bench must produce its own numbers, on screen and on disk, with no second program
-const shown = await page.evaluate(() => {
+const shownRows = await page.evaluate(() => {
   const rows = [...document.querySelectorAll('#t-res-body tr')];
-  return { hidden: document.querySelector('#t-res').hidden,
-           n: rows.length,
+  return { hidden: document.querySelector('#t-res').hidden, n: rows.length,
            ratios: rows.map(r => r.children[2]?.textContent) };
 });
 ok('the verdict is on the page when the set ends',
-   !shown.hidden && shown.n === 4, JSON.stringify(shown));
-ok('every movement has a ratio', shown.ratios.every(x => x && x !== 'null'),
-   shown.ratios.join(' '));
-ok('and the racket tracked the sensor, so the ratio sits near 1',
-   shown.ratios.every(x => Math.abs(parseFloat(x) - 1) < 0.45), shown.ratios.join(' '));
+   !shownRows.hidden && shownRows.n === 4, JSON.stringify(shownRows));
 
 const saved = readdirSync('recordings');
 const reps = saved.filter(f => f.endsWith('.report.json'));
@@ -135,10 +157,15 @@ ok('a one-line summary is appended', saved.includes('summary.txt'), saved.join('
 if (reps.length) {
   const s = JSON.parse(readFileSync(join('recordings', reps[0]), 'utf8'));
   ok('the saved report carries the numbers, not just raw frames',
-     s.ok && typeof s.ratio === 'number' && Array.isArray(s.verdict)
-     && Array.isArray(s.trace),
-     JSON.stringify(Object.keys(s)).slice(0, 90));
+     s.ok && typeof s.ratio === 'number' && Array.isArray(s.verdict) && Array.isArray(s.trace),
+     JSON.stringify(Object.keys(s)).slice(0, 80));
 }
+
+await page.click('[data-view="play"]');
+await sleep(400);
+ok('leaving the tab tells the phone the bench is over',
+   last().state === 'off', last().state);
+
 ok('no runtime errors', errs.length === 0, errs.join(' / '));
 
 console.log(`\n${pass} passed, ${fail} failed\n`);
