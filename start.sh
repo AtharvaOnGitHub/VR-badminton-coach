@@ -3,6 +3,10 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 
+# a stamp for this run, so a stale page or bundle is visible rather than suspected
+BUILD=$(date +%H%M%S)
+export BUILD
+
 IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "127.0.0.1")
 SSID=$(networksetup -getairportnetwork en0 2>/dev/null | sed 's/^.*: //')
 case "$SSID" in
@@ -60,8 +64,6 @@ BANNER
 [ -n "$WARN" ] && printf '%s\n\n' "$WARN"
 
 # the QR code and the address the phone needs, for the current network
-BUILD=$(date +%H%M%S)
-export BUILD
 node tools/qr.mjs || echo "  (QR generation failed; the court will still run)"
 
 node tools/serve.mjs 4178 . >/dev/null 2>&1 &

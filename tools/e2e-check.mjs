@@ -9,9 +9,14 @@
 // the way a person would.
 import { chromium } from 'playwright';
 import { spawn } from 'child_process';
-import { existsSync, readdirSync, rmSync } from 'fs';
+import { existsSync, readdirSync, rmSync, readFileSync } from 'fs';
+import { join } from 'path';
 
 const WEB = process.argv[2];
+// --full drives all four movements at three repetitions, the way a real session
+// runs. Without it the set runs once through each, which is quicker to check.
+const FULL = process.argv.includes('--full');
+const REPS = FULL ? 3 : 1;
 const COURT = 4178, PHONE = 4188;
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => { console.log(`${c ? '  PASS' : '  FAIL'}  ${n}${x ? '  — ' + x : ''}`); c ? pass++ : fail++; };
@@ -19,6 +24,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 if (existsSync('recordings')) rmSync('recordings', { recursive: true, force: true });
 const relay = spawn('node', ['relay/server.mjs'], { stdio: 'ignore' });
+/* A real arm, on a loop.
+ *
+ * The phone app in a browser has no motion sensor, so on its own it drives the
+ * buttons and sends nothing to measure, and every take comes out empty. A
+ * recorded take replayed into the relay alongside it supplies the movement, so
+ * the court is fed by one real client while being driven by another. That is
+ * what makes this a test of the whole pipeline rather than of its plumbing. */
+const arm = spawn('node',
+  ['tools/replay-phone.mjs', 'tools/fixtures/real-lateral-raise.jsonl', '1', '--loop'],
+  { stdio: 'ignore' });
 const s1 = spawn('node', ['tools/serve.mjs', String(COURT), '.'], { stdio: 'ignore' });
 const s2 = spawn('node', ['tools/serve.mjs', String(PHONE), WEB], { stdio: 'ignore' });
 await sleep(1400);
@@ -40,7 +55,7 @@ await court.addInitScript(() => {
   delete Element.prototype.requestFullscreen;
   delete Element.prototype.webkitRequestFullscreen;
 });
-await court.goto(`http://localhost:${COURT}/`, { waitUntil: 'networkidle' });
+await court.goto(`http://localhost:${COURT}/?reps=${REPS}`, { waitUntil: 'networkidle' });
 await sleep(1200);
 
 const sees = async (p, text) => (await p.getByText(text, { exact: false }).count()) > 0;
@@ -75,28 +90,56 @@ ok('the court lays the movement out large',
    (await court.textContent('.bt-name')) === 'Wrist roll',
    await court.textContent('.bt-name'));
 
-await tapPhone('Start');
-await sleep(900);
-ok('pressing Start on the phone counts in on the court',
-   ['3', '2'].includes((await court.textContent('#t-count')).trim()),
-   await court.textContent('#t-count'));
-ok('and the phone shows the count', /^[123]$/.test((await phone.textContent('body')).match(/\b[123]\b/)?.[0] || ''),
-   (await phone.locator('body').innerText()).replace(/\n/g, ' | ').slice(0, 80));
+const MOVES = ['Wrist roll', 'Lateral raise', 'Front raise', 'Wrist yaw'];
+let takesExpected = 0;
 
-await sleep(3000);
-ok('then the court records', /Recording/i.test(await court.textContent('.bt-press')),
-   await court.textContent('.bt-press'));
-ok('and the phone offers Stop', await sees(phone, 'Stop'),
-   (await phone.locator('body').innerText()).replace(/\n/g, ' | ').slice(0, 80));
+for (const move of MOVES) {
+  for (let k = 1; k <= REPS; k++) {
+    const tag = `${move} r${k}`;
+    ok(`${tag}: the phone is on the right movement`, await sees(phone, move),
+       (await phone.locator('body').innerText()).replace(/\n/g, ' | ').slice(0, 70));
 
-await sleep(1200);
-await tapPhone('Stop');
-await sleep(1200);
-ok('stopping saves a take',
-   existsSync('recordings') && readdirSync('recordings').some(f => f.endsWith('.jsonl')),
-   existsSync('recordings') ? readdirSync('recordings').join(' ') : 'none');
-ok('and the phone is offered the next repetition', await sees(phone, 'Start'),
-   (await phone.locator('body').innerText()).replace(/\n/g, ' | ').slice(0, 90));
+    await tapPhone('Start');
+    await sleep(900);
+    ok(`${tag}: pressing Start counts in on the court`,
+       ['3', '2'].includes((await court.textContent('#t-count')).trim()),
+       await court.textContent('#t-count'));
+
+    await sleep(2900);
+    ok(`${tag}: then the court records`,
+       /Recording/i.test(await court.textContent('.bt-press')),
+       await court.textContent('.bt-press'));
+    ok(`${tag}: and the phone offers Stop`, await sees(phone, 'Stop'));
+
+    await sleep(1400);                       // a take with something in it
+    await tapPhone('Stop');
+    await sleep(1100);
+    takesExpected += 1;
+    const n = existsSync('recordings')
+      ? readdirSync('recordings').filter(f => f.endsWith('.jsonl')).length : 0;
+    ok(`${tag}: the take is on disk`, n === takesExpected, `${n} of ${takesExpected}`);
+  }
+}
+
+ok('the phone says the set is finished', await sees(phone, 'Finished'),
+   (await phone.locator('body').innerText()).replace(/\n/g, ' | ').slice(0, 80));
+const reports = readdirSync('recordings').filter(f => f.endsWith('.report.json'));
+ok('a report was saved for every take', reports.length === takesExpected,
+   `${reports.length} of ${takesExpected}`);
+ok('every movement is represented',
+   ['wrist-roll', 'lateral-raise', 'front-raise', 'wrist-yaw']
+     .every(id => reports.some(f => f.includes(id))), reports.length + ' reports');
+
+// and the takes have to contain measurements, not just exist
+const withNumbers = reports.filter(f => {
+  const s = JSON.parse(readFileSync(join('recordings', f), 'utf8'));
+  return s.ok && s.samples > 20 && typeof s.hz === 'number';
+});
+ok('the takes hold real measurements, not empty files',
+   withNumbers.length === reports.length, `${withNumbers.length} of ${reports.length}`);
+const one = JSON.parse(readFileSync(join('recordings', reports[0]), 'utf8'));
+console.log(`  a take: ${one.samples} samples at ${one.hz} Hz, `
+          + `ratio ${one.ratio}, swing share ${one.swingShare}`);
 
 await court.click('[data-view="play"]');
 await sleep(1000);
@@ -106,5 +149,5 @@ ok('leaving the tab puts the phone back', !(await sees(phone, 'Wrist roll')),
 ok('no runtime errors in either client', errs.length === 0, errs.join(' / '));
 
 console.log(`\n${pass} passed, ${fail} failed\n`);
-await b.close(); relay.kill(); s1.kill(); s2.kill();
+await b.close(); relay.kill(); arm.kill(); s1.kill(); s2.kill();
 process.exit(fail ? 1 : 0);

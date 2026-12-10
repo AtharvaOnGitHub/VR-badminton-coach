@@ -5,7 +5,7 @@
 // regression test: the sign of the gyroscope was decided from one of these, and
 // this is how it stays decided.
 import { readFileSync } from 'fs';
-import * as Q from '../racket-app/quat.js';
+import * as Q from '../racket-app/quat.mjs';
 
 const DEG = 180 / Math.PI;
 // These fixtures were recorded with the OLD grip, top edge forward, so they are

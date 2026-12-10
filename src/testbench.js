@@ -128,8 +128,10 @@ export function createBench({ sim, racket, $ }) {
     }
     el.count.hidden = phase !== 'counting';
     el.count.textContent = countLeft;
+    const noPhone = !racket.online;
     el.press.textContent =
-      phase === 'armed'     ? 'Press the button on your phone when you are ready'
+      noPhone && running    ? 'Connect your phone on the Drill tab. Everything here is driven from it'
+    : phase === 'armed'     ? 'Press the button on your phone when you are ready'
     : phase === 'counting'  ? 'Get into position'
     : phase === 'recording' ? 'Recording. Press the phone again when you have finished'
     : '';

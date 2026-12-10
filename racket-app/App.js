@@ -24,7 +24,7 @@ import { View, Text, TextInput, Pressable, StyleSheet, StatusBar, ScrollView } f
 import { DeviceMotion } from 'expo-sensors';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
-import * as Q from './quat';
+import * as Q from './quat.mjs';
 import Constants from 'expo-constants';
 
 /* The laptop's address, without anyone typing it.
@@ -175,7 +175,7 @@ export default function App() {
   const armedRef = useRef(false);
   const sensRef = useRef(SENS.normal);
   const lastUi = useRef(0);
-  // orientation, integrated from the gyroscope since calibration. See quat.js for
+  // orientation, integrated from the gyroscope since calibration. See quat.mjs for
   // why this does not go through the platform's Euler angles.
   const qRef2 = useRef([1, 0, 0, 0]);
   const gRest = useRef(null);
