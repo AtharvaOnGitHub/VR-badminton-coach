@@ -75,8 +75,23 @@ export function createSim(canvas, hooks = {}) {
    * drill uses because they are testing the same racket. A checkpoint is a
    * direction, drawn at the end of the player's reach. */
   const cpGroup = new THREE.Group(); scene.add(cpGroup);
+
+  /* Where the racket head ends up when the shaft points `dir`.
+   *
+   * The arm is not tracked, so it is modelled: it follows the racket when the
+   * racket is up and hangs when it is down. That model has to be used in BOTH
+   * places. It was only used for the racket, so the waypoints were drawn at the
+   * end of a straight arm and the head could never arrive at one. */
+  function headAt(out, shoulder, dir, rf) {
+    const follow = Math.max(0, Math.min(1, dir.y + 0.25));
+    armDir.set(0, -1, 0).lerp(dir, follow).normalize();
+    return out.copy(shoulder)
+      .addScaledVector(armDir, BODY.armReach * rf)
+      .addScaledVector(dir, 0.575 * rf);
+  }
   let checkpoints = [];
   const CP_COL = { todo: 0x6f7d8a, live: 0xffc46b, done: 0x3fd08a };
+  const cpGreen = new THREE.Color(CP_COL.done);
 
   function setCheckpoints(list = []) {
     for (const c of cpGroup.children.slice()) {
@@ -84,12 +99,23 @@ export function createSim(canvas, hooks = {}) {
     }
     checkpoints = list.map((cp, i) => {
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.17, 0.022, 10, 26),
+        new THREE.TorusGeometry(0.20, 0.032, 12, 30),
         new THREE.MeshBasicMaterial({ color: CP_COL.todo, transparent: true, opacity: 0.6 }));
       cpGroup.add(ring);
       return { ...cp, i, ring, state: 'todo' };
     });
   }
+  /** How close the racket is to the live waypoint, and how far through the hold.
+   *  @param off  degrees away  @param hold 0..1 */
+  function setCheckpointAim(i, off, hold = 0) {
+    const cp = checkpoints[i];
+    if (!cp || cp.state !== 'live') return;
+    const near = Math.max(0, Math.min(1, 1 - off / 60));
+    cp.ring.material.color.setHex(CP_COL.live).lerp(cpGreen, near * 0.75 + hold * 0.25);
+    cp.ring.material.opacity = 0.55 + near * 0.45;
+    cp.ring.scale.setScalar(1.35 - near * 0.3 + hold * 0.25);
+  }
+
   function setCheckpointState(i, state) {
     const cp = checkpoints[i]; if (!cp) return;
     cp.state = state;
@@ -423,6 +449,8 @@ export function createSim(canvas, hooks = {}) {
       armDir.set(0, -1, 0).lerp(att.shaft, follow).normalize();
       racket.position.copy(shoulderPos)
         .addScaledVector(armDir, BODY.armReach * remapFactor);
+      // headAt() above places the waypoints with this same model, so the head and
+      // the ring arrive at the same point
 
       yAxis.copy(att.shaft).normalize();
       zAxis.copy(att.normal).addScaledVector(yAxis, -att.normal.dot(yAxis));
@@ -447,15 +475,29 @@ export function createSim(canvas, hooks = {}) {
       f.material.opacity += (want - f.material.opacity) * Math.min(1, dt * 6);
     }
 
-    // checkpoints ride at the end of the player's reach, facing the shoulder
+    /* Waypoints.
+     *
+     * A movement of the ARM is a place: the ring sits exactly where the racket
+     * head will be when the racket points that way, so the player steers the head
+     * into it. A movement of the WRIST is not a place at all. Turning the strings
+     * leaves the head where it was, so a ring drawn out in the court would be a
+     * target nothing could ever reach. Those ones ride on the head itself and show
+     * the angle the strings have to come to. */
     if (checkpoints.length) {
       const sideC = (hooks.racketHand?.() === 'left') ? -1 : 1;
       shoulderPos.set(player.x + sideC * 0.18, BODY.shoulderY, player.z);
-      const R = reachRadius(remapFactor) * 0.92;
       for (const cp of checkpoints) {
         cpDir.set(cp.dir[0] * sideC, cp.dir[1], cp.dir[2]).normalize();
-        cp.ring.position.copy(shoulderPos).addScaledVector(cpDir, R);
-        cp.ring.lookAt(shoulderPos);
+        if (cp.kind === 'face') {
+          const live = hooks.racketAttitude?.();
+          if (live?.shaft) headAt(cp.ring.position, shoulderPos, live.shaft, remapFactor);
+          else headAt(cp.ring.position, shoulderPos, cpDir, remapFactor);
+          // the ring's own plane carries the meaning: it faces where the strings should
+          cp.ring.lookAt(cpDir.clone().add(cp.ring.position));
+        } else {
+          headAt(cp.ring.position, shoulderPos, cpDir, remapFactor);
+          cp.ring.lookAt(shoulderPos);
+        }
       }
     }
 
@@ -479,7 +521,7 @@ export function createSim(canvas, hooks = {}) {
     get offerPause() { return offerPause; },
     get player() { return { ...player }; },
     get reach() { return reachRadius(remapFactor); },
-    setCheckpoints, setCheckpointState,
+    setCheckpoints, setCheckpointState, setCheckpointAim,
     /** Where the checkpoint for direction `dir` sits, mirrored for the hand. */
     checkpointDir(dir) {
       const s = (hooks.racketHand?.() === 'left') ? -1 : 1;

@@ -32,56 +32,59 @@ export const TESTS = [
   {
     id: 'wrist-roll',
     name: 'Wrist roll',
-    say: 'Arm hanging as it was for calibration. Roll your wrist so the face turns '
-       + 'forward, back, and forward again. The racket head should stay pointing at '
-       + 'the floor the whole time.',
+    say: 'Hold the racket out in front, level, as you did for calibration. Now roll '
+       + 'your wrist so the strings turn to face up, back to flat, then down, then '
+       + 'flat again. The head stays put: the ring rides on it and shows the angle.',
     track: 'face',
     hold: 'shaft',                       // what should NOT move
     points: [
-      { label: 'face forward', dir: U(0, 0, -1) },
+      { label: 'strings up',   dir: U(0, 1, 0) },
       { label: 'back to flat', dir: U(1, 0, 0) },
-      { label: 'face behind',  dir: U(0, 0, 1) },
+      { label: 'strings down', dir: U(0, -1, 0) },
       { label: 'flat again',   dir: U(1, 0, 0) },
     ],
   },
   {
     id: 'lateral-raise',
     name: 'Lateral raise',
-    say: 'Wrist locked to the arm. Raise your whole arm out to your racket side until '
-       + 'it is level, carry on up overhead, then let it fall back down.',
+    say: 'Wrist locked to the arm. Let the arm hang, then raise it out to your racket '
+       + 'side until level, carry on up overhead, and let it fall back down.',
     track: 'shaft',
     points: [
+      { label: 'hanging',                dir: U(0, -1, 0) },
       { label: 'out to the side, level', dir: U(1, 0, 0) },
       { label: 'overhead',               dir: U(0, 1, 0) },
-      { label: 'back down to rest',      dir: U(0, -1, 0) },
+      { label: 'hanging again',          dir: U(0, -1, 0) },
     ],
   },
   {
     id: 'front-raise',
     name: 'Front raise',
-    say: 'Wrist locked to the arm. Raise your arm straight out in front until it is '
-       + 'level, carry on up overhead, then let it fall back down.',
+    say: 'Wrist locked to the arm. Let the arm hang, then raise it straight out in '
+       + 'front until level, carry on up overhead, and let it fall back down.',
     track: 'shaft',
     points: [
+      { label: 'hanging',             dir: U(0, -1, 0) },
       { label: 'out in front, level', dir: U(0, 0, -1) },
       { label: 'overhead',            dir: U(0, 1, 0) },
-      { label: 'back down to rest',   dir: U(0, -1, 0) },
+      { label: 'hanging again',       dir: U(0, -1, 0) },
     ],
   },
   {
     id: 'wrist-yaw',
     name: 'Wrist yaw',
-    say: 'Arm hanging still. Keeping the racket head low, swing it forward and back '
-       + 'from the wrist alone, like a short pendulum.',
+    say: 'Arm still, racket out in front and level. Swing the head left and right '
+       + 'from the wrist alone, keeping it level.',
     track: 'shaft',
     points: [
-      { label: 'head forward', dir: U(0, -0.8, -0.6) },
-      { label: 'hanging',      dir: U(0, -1, 0) },
-      { label: 'head behind',  dir: U(0, -0.8, 0.6) },
-      { label: 'hanging',      dir: U(0, -1, 0) },
+      { label: 'head left',  dir: U(-0.7, 0, -0.7) },
+      { label: 'middle',     dir: U(0, 0, -1) },
+      { label: 'head right', dir: U(0.7, 0, -0.7) },
+      { label: 'middle',     dir: U(0, 0, -1) },
     ],
   },
 ];
+
 
 export function createBench({ sim, racket, $ }) {
   let run = null;      // { ti, pi, since, t0, samples, file }
@@ -112,7 +115,7 @@ export function createBench({ sim, racket, $ }) {
     el.say.textContent = t.say;
     for (const x of TESTS) $(`#tl-${x.id}`).className = '';
     $(`#tl-${t.id}`).className = 'live';
-    sim.setCheckpoints(t.points.map(p => ({ dir: p.dir })));
+    sim.setCheckpoints(t.points.map(p => ({ dir: p.dir, kind: t.track })));
     t.points.forEach((_, i) => sim.setCheckpointState(i, i === 0 ? 'live' : 'todo'));
     paintDots();
   };
@@ -177,6 +180,8 @@ export function createBench({ sim, racket, $ }) {
     const off = ANG(live, want);
 
     const now = performance.now();
+    // show the approach on the ring itself, so the player can see they are near
+    sim.setCheckpointAim(run.pi, off, run.since ? Math.min(1, (now - run.since) / HOLD) : 0);
     if (off < TOL) {
       if (!run.since) run.since = now;
       if (now - run.since >= HOLD) {
@@ -190,7 +195,7 @@ export function createBench({ sim, racket, $ }) {
       run.since = 0;
     }
 
-    const held = t.hold === 'shaft' ? ANG(shaft, sim.checkpointDir([0, -1, 0])) : null;
+    const held = t.hold === 'shaft' ? ANG(shaft, sim.checkpointDir([0, 0, -1])) : null;
     el.say.textContent = `${t.say}\n\nNow: ${pt.label} — ${off.toFixed(0)}° away`
       + (held !== null && held > 45 ? `  (your arm has moved ${held.toFixed(0)}°, keep it still)` : '');
 
