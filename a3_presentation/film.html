@@ -1,0 +1,170 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Shadow</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:#070c11;overflow:hidden;
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;color:#eef3f7}
+#stage{position:relative;width:100vw;height:100vh}
+.sc{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;
+  padding:7vh 8vw;opacity:0;transition:opacity .5s ease}
+.sc.on{opacity:1}
+.kill{font-size:clamp(34px,6.6vw,96px);font-weight:800;letter-spacing:-.03em;line-height:1.02}
+.kill .g{color:#7ff0b4}.kill .r{color:#ff8a8a}
+.say{font-size:clamp(17px,2.3vw,34px);line-height:1.4;color:#9fb0bf;margin-top:.8em;max-width:26ch}
+.tiny{font-size:clamp(11px,1.15vw,16px);color:#5f6b76;margin-top:1.4em;letter-spacing:.02em}
+.brand{font-size:clamp(60px,14vw,190px);font-weight:800;letter-spacing:-.05em;line-height:.9}
+.brandsub{font-size:clamp(15px,2vw,30px);color:#9fb0bf;margin-top:.6em;letter-spacing:.01em}
+.row{display:flex;gap:4vw;align-items:center;height:100%}
+.row>.t{flex:0 0 38%}.row>.v{flex:1;min-width:0;display:flex;justify-content:center}
+img{max-width:100%;max-height:74vh;border-radius:12px;border:1px solid #1d2a36;display:block}
+.tag{display:inline-block;font-size:clamp(10px,1.05vw,14px);font-weight:800;letter-spacing:.14em;
+  text-transform:uppercase;padding:.4em .9em;border-radius:99px;margin-bottom:1em}
+.t-imp{background:#15392a;color:#7ff0b4;border:1px solid #2f8f5f}
+.t-sim{background:#3a2e15;color:#e0a040;border:1px solid #6b5420}
+.t-plan{background:#1b2430;color:#8b96a2;border:1px solid #2b3c4c}
+table{border-collapse:collapse;width:100%;font-size:clamp(15px,2.1vw,32px)}
+td,th{padding:.42em .6em;text-align:left;border-bottom:1px solid #16212b}
+th{font-size:.6em;color:#8b96a2;text-transform:uppercase;letter-spacing:.1em}
+.ok{color:#7ff0b4;font-weight:700}.no{color:#ff8a8a;font-weight:700}
+tr.hl td{background:rgba(255,138,138,.07)}
+.huge{font-size:clamp(90px,21vw,300px);font-weight:800;line-height:.9;letter-spacing:-.05em;
+  color:#ff8a8a}
+.cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3vw;font-size:clamp(13px,1.6vw,23px)}
+.cols h4{font-size:clamp(11px,1.15vw,16px);letter-spacing:.14em;text-transform:uppercase;
+  color:#8b96a2;margin-bottom:.7em}
+.cols p{color:#c3ccd5;line-height:1.5}
+.refs{font-size:clamp(10px,1.12vw,15px);line-height:1.9;color:#9fb0bf;columns:2;gap:4vw}
+#bar{position:absolute;left:0;bottom:0;height:3px;background:#2f8f5f;width:0}
+#sub{position:absolute;left:8vw;right:8vw;bottom:5vh;text-align:center;
+  font-size:clamp(14px,1.8vw,26px);color:#dce6ef;text-shadow:0 2px 14px #000;min-height:2.4em}
+.center{align-items:center;text-align:center}
+.center .say{max-width:34ch;margin-left:auto;margin-right:auto}
+</style></head><body><div id="stage">
+
+<section class="sc center" data-t="7"><div><div class="kill">You cannot practise<br>badminton alone.</div></div></section>
+
+<section class="sc" data-t="9"><div class="kill">Shadow swinging gives you<br><span class="r">no outcome.</span></div>
+  <div class="say">You cannot see where the shot would have gone, so there is nothing to work from.</div></section>
+
+<section class="sc" data-t="8"><div class="kill">Court time needs a partner.<br>Video arrives hours late.</div></section>
+
+<section class="sc center" data-t="7"><div><div class="brand">SHADOW</div>
+  <div class="brandsub">A badminton drill partner that fits in a living room</div></div></section>
+
+<section class="sc" data-t="10"><div class="row"><div class="t">
+  <span class="tag t-imp">Implemented</span>
+  <div class="kill" style="font-size:clamp(26px,4vw,58px)">A feeder lifts a clear.</div>
+  <div class="say">You step, and you swing.</div></div>
+  <div class="v"><img src="fig/s2-1-incoming.png" alt="A shuttle in flight over the court"></div></div></section>
+
+<section class="sc" data-t="11"><div class="row"><div class="t">
+  <span class="tag t-imp">Implemented</span>
+  <div class="kill" style="font-size:clamp(26px,4vw,58px)">The shuttle leaves on the trajectory <span class="g">your contact produced.</span></div>
+  <div class="say">A closed face smashes. An open face lifts a clear. Meeting it late pushes it long.</div></div>
+  <div class="v"><img src="fig/s2-2-landed.png" alt="The shot landing in the target zone"></div></div></section>
+
+<section class="sc" data-t="9"><div class="row"><div class="t">
+  <span class="tag t-imp">Implemented</span>
+  <div class="kill" style="font-size:clamp(26px,4vw,58px)">Swing at air, and it says so.</div>
+  <div class="say">How far away the shuttle was, against how far you can reach.</div></div>
+  <div class="v"><img src="fig/s3-1-whiff.png" alt="A whiff, with the distance stated"></div></div></section>
+
+<section class="sc" data-t="11"><div class="row"><div class="t">
+  <span class="tag t-imp">Implemented</span>
+  <div class="kill" style="font-size:clamp(26px,4vw,58px)">The outcome always.<br>The <span class="g">judgement only when asked.</span></div>
+  <div class="say">Constant commentary is what builds dependence, not the outcome itself.</div>
+  <div class="tiny">Guidance hypothesis, reviewed in Assignment 1 · Horvitz (1999): act, ask, or wait</div></div>
+  <div class="v"><img src="fig/s4-1-review.png" alt="An observation, shown only on request"></div></div></section>
+
+<section class="sc" data-t="9"><div class="kill" style="font-size:clamp(24px,3.6vw,52px)">What is real, and what stands in</div>
+  <div class="cols" style="margin-top:2em">
+    <div><h4><span class="tag t-imp" style="margin:0">Implemented</span></h4>
+      <p>Hall, drag physics, contact model, four shots, movement, phone racket, coaching policy</p></div>
+    <div><h4><span class="tag t-sim" style="margin:0">Simulated</span></h4>
+      <p>The headset is a browser. The controller is a phone. Footwork is key presses</p></div>
+    <div><h4><span class="tag t-plan" style="margin:0">Planned</span></h4>
+      <p>Head and foot tracking. Session history across weeks</p></div></div></section>
+
+<section class="sc center" data-t="9"><div>
+  <div class="kill">Does the racket you see<br><span class="g">follow the arm you move?</span></div>
+  <div class="say">The question the whole build turns on, so the one worth testing.</div></div></section>
+
+<section class="sc" data-t="10"><div class="kill" style="font-size:clamp(24px,3.6vw,52px)">How it was tested</div>
+  <div class="cols" style="margin-top:1.6em">
+    <div><h4>Task</h4><p>Four movements, each isolating one axis of the wrist or arm</p></div>
+    <div><h4>Conditions</h4><p>Three repetitions, two sessions, 24 recorded takes, one participant</p></div>
+    <div><h4>Measure</h4><p><b>Swing share:</b> how much of the turning reaches the racket head rather than only rolling the strings</p></div></div></section>
+
+<section class="sc" data-t="12"><div class="kill" style="font-size:clamp(24px,3.6vw,52px)">Three of four are right</div>
+  <table style="margin-top:1.2em">
+    <tr><th>Movement</th><th>Swing share</th><th>Expected</th><th></th></tr>
+    <tr><td>Wrist roll</td><td class="ok">20 ± 3%</td><td>low</td><td class="ok">correct</td></tr>
+    <tr><td>Wrist yaw</td><td class="ok">87 ± 2%</td><td>high</td><td class="ok">correct</td></tr>
+    <tr><td>Front raise</td><td class="ok">87 ± 2%</td><td>high</td><td class="ok">correct</td></tr>
+    <tr class="hl"><td>Lateral raise</td><td class="no">28 ± 2%</td><td>high</td><td class="no">fails</td></tr>
+  </table><div class="tiny">Mean ± standard deviation, n = 6 per movement</div></section>
+
+<section class="sc" data-t="12"><div class="row"><div class="t">
+  <div class="huge">28%</div><div class="say" style="margin-top:.3em">of the turning reached the head</div></div>
+  <div class="t"><div class="kill" style="font-size:clamp(22px,3.2vw,46px)">Lifting your arm out to the side moves your hand through space <span class="g">without turning it.</span></div>
+  <div class="say">An inertial sensor measures rotation only. That movement is invisible to this hardware.</div></div></div></section>
+
+<section class="sc" data-t="11"><div class="kill" style="font-size:clamp(24px,3.6vw,52px)">Not a bug. A boundary.</div>
+  <div class="say" style="max-width:40ch">The same measure caught an earlier failure: the first grip scored <b style="color:#ff8a8a">40%</b> on that movement, because it held the racket square to the forearm. The grip was redesigned on that evidence.</div></section>
+
+<section class="sc" data-t="11"><div class="cols">
+  <div><h4>Learned</h4><p>Measuring the sensing, not assuming it, is what found both the grip fault and the limit of the approach</p></div>
+  <div><h4>Limits</h4><p>One participant. This tests whether the racket is read correctly, not whether the coaching helps anyone play better</p></div>
+  <div><h4>Next</h4><p>A tracked controller for what an IMU cannot see. A drill set chosen around what it can. Then players, over weeks</p></div></div></section>
+
+<section class="sc" data-t="12"><div class="kill" style="font-size:clamp(20px,2.8vw,40px)">References</div>
+  <div class="refs" style="margin-top:1em">
+  Amershi, S. et al. (2019) Guidelines for Human-AI Interaction. <i>CHI 2019</i>.<br>
+  Cowan, N. (2001) The magical number 4 in short-term memory. <i>Behav. Brain Sci.</i> 24(1).<br>
+  Haggard, P. (2017) Sense of agency in the human brain. <i>Nat. Rev. Neurosci.</i> 18(4).<br>
+  Horvitz, E. (1999) Principles of mixed-initiative user interfaces. <i>CHI 1999</i>.<br>
+  LaValle, S. M. (2023) <i>Virtual Reality</i>. Cambridge University Press.<br>
+  Parasuraman, R. &amp; Riley, V. (1997) Humans and automation. <i>Human Factors</i> 39(2).<br>
+  Slater, M. (2009) Place and plausibility illusion. <i>Phil. Trans. R. Soc. B</i> 364.<br>
+  Wickens, C. D. (2008) Multiple resources and mental workload. <i>Human Factors</i> 50(3).<br>
+  </div>
+  <div class="tiny" style="margin-top:1.2em">All visuals are screenshots of my own system; no reused imagery.
+  Code, data and development record: github.com/AtharvaOnGitHub/VR-badminton-coach<br>
+  <b>Generative AI:</b> Claude Code helped build the system and this film. I set the direction,
+  rejected its first design, found the faults by using the build, and every number shown comes
+  from a test that can be re-run.</div></section>
+
+</div><div id="sub"></div><div id="bar"></div>
+<script>
+const SUBS=[
+ "You cannot practise badminton alone.",
+ "Shadow swinging gives you no outcome, so there is nothing to work from.",
+ "Court time needs a partner. Video arrives hours late.",
+ "Shadow: a badminton drill partner that fits in a living room.",
+ "A feeder lifts a clear. You step, and you swing.",
+ "The shuttle leaves on the trajectory your contact produced.",
+ "Swing at air and it says so, in metres against your own reach.",
+ "The outcome shows every repetition. The judgement waits until you ask.",
+ "What is implemented, what stands in, and what is still planned.",
+ "The evaluation question: does the racket you see follow the arm you move?",
+ "Four movements, three repetitions, two sessions, twenty-four recorded takes, one participant.",
+ "Three of the four are measured correctly. The lateral raise is not.",
+ "Lifting your arm out to the side turns your hand hardly at all, and an inertial sensor sees only turning.",
+ "The same measure caught the first grip at forty per cent, and the grip was redesigned on that evidence.",
+ "What was learned, what it does not show, and what comes next.",
+ "References, and how generative AI was used."];
+const SC=[...document.querySelectorAll('.sc')];
+const bar=document.getElementById('bar'), sub=document.getElementById('sub');
+const T=SC.map(s=>parseFloat(s.dataset.t)*1000);
+const TOTAL=T.reduce((a,b)=>a+b,0);
+console.log('runtime seconds:', TOTAL/1000);
+let i=0, elapsed=0, t0=performance.now();
+function show(n){SC.forEach((s,k)=>s.classList.toggle('on',k===n)); sub.textContent=SUBS[n]||'';}
+function step(){
+  if(i>=SC.length){ sub.textContent=''; document.body.dataset.done='1'; return; }
+  show(i); const d=T[i];
+  setTimeout(()=>{ elapsed+=d; i++; step(); }, d);
+}
+setInterval(()=>{ bar.style.width=Math.min(100,(performance.now()-t0)/TOTAL*100)+'%'; },100);
+window.__runtime=TOTAL/1000;
+step();
+</script></body></html>
