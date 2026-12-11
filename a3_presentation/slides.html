@@ -1,0 +1,130 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Shadow — A3</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0b1117;color:#eef3f7;
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;overflow:hidden}
+.deck{height:100%;position:relative}
+.s{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;
+  padding:5vh 7vw}
+.s.on{display:flex}
+h1{font-size:clamp(40px,7vw,86px);font-weight:800;letter-spacing:-.025em;line-height:1}
+h2{font-size:clamp(26px,4.4vw,56px);font-weight:750;letter-spacing:-.02em;line-height:1.05;
+  margin-bottom:.5em}
+.sub{font-size:clamp(16px,2vw,26px);color:#9fb0bf;margin-top:.7em}
+.meta{position:absolute;left:7vw;bottom:5vh;font-size:clamp(12px,1.3vw,17px);color:#6c7883}
+p.big{font-size:clamp(18px,2.4vw,32px);line-height:1.45;max-width:24ch}
+p.big em{font-style:normal;color:#7ff0b4}
+ul{list-style:none;font-size:clamp(16px,2vw,27px);line-height:1.7}
+ul li{padding-left:1.1em;position:relative}
+ul li::before{content:"";position:absolute;left:0;top:.62em;width:.42em;height:.42em;
+  border-radius:50%;background:#3fd08a}
+.row{display:flex;gap:4vw;align-items:center}
+.row>div{flex:1;min-width:0}
+img{max-width:100%;max-height:62vh;border-radius:10px;display:block;
+  border:1px solid #223040}
+table{border-collapse:collapse;font-size:clamp(14px,1.9vw,26px);width:100%}
+td,th{padding:.45em .7em;text-align:left;border-bottom:1px solid #1d2a36}
+th{color:#8b96a2;font-size:.72em;text-transform:uppercase;letter-spacing:.09em;font-weight:700}
+.good{color:#7ff0b4;font-weight:700}.bad{color:#ff8a8a;font-weight:700}
+.cite{font-size:.62em;color:#6c7883}
+.refs{font-size:clamp(11px,1.25vw,16px);line-height:1.85;color:#9fb0bf;columns:2;gap:4vw}
+.num{font-size:clamp(54px,11vw,150px);font-weight:800;line-height:1;color:#ff8a8a;
+  letter-spacing:-.04em}
+.numlab{font-size:clamp(14px,1.7vw,22px);color:#9fb0bf;margin-top:.4em}
+.pg{position:absolute;right:7vw;bottom:5vh;font-size:13px;color:#39434d}
+</style></head><body><div class="deck">
+
+<section class="s on"><h1>Shadow</h1>
+  <p class="sub">A badminton drill partner that fits in a living room</p>
+  <div class="meta">Atharva Waghmare &nbsp;·&nbsp; AXW1008 &nbsp;·&nbsp; Intelligent Interactive Systems</div></section>
+
+<section class="s"><h2>Between sessions, there is nothing to learn from</h2>
+  <p class="big">Shadow swinging at home produces <em>no outcome</em>.
+    Court time needs a partner. Video arrives hours late.<br><br>
+    What is missing is not advice. It is what a court gives for free:
+    <em>hit it, and watch where it goes.</em></p></section>
+
+<section class="s"><div class="row">
+  <div><h2>The shuttle always flies</h2>
+    <ul><li>A feeder lifts a clear; she steps and swings</li>
+      <li>The shot is the one her contact produced</li>
+      <li>Her phone is the racket</li>
+      <li>Outcome every rep; judgement only when asked
+        <span class="cite">(guidance hypothesis, A1)</span></li></ul></div>
+  <div><img src="fig/s2-2-landed.png" alt="A shot landing in the target"></div>
+</div></section>
+
+<section class="s"><div class="row">
+  <div><h2>Act, ask, or wait</h2>
+    <ul><li>Settled per action, not per system
+        <span class="cite">(Horvitz, 1999)</span></li>
+      <li>The shuttle acts. The observation waits</li>
+      <li>It holds until confident, because false alarms end in disuse
+        <span class="cite">(Parasuraman &amp; Riley, 1997)</span></li>
+      <li>One at a time <span class="cite">(Cowan, 2001)</span></li></ul></div>
+  <div><img src="fig/architecture.png" alt="System architecture across three clocks"></div>
+</div></section>
+
+<section class="s"><h2>Does the racket she sees follow the arm she moves?</h2>
+  <ul><li>Four movements, one per axis · 3 repetitions · 2 sessions · <strong>24 takes</strong></li>
+    <li>One participant, instrumented waypoint task</li>
+    <li><strong>Swing share:</strong> how much of the turning reaches the racket head
+      rather than only rolling the strings</li></ul></section>
+
+<section class="s"><h2>Three of four are right</h2>
+  <table><tr><th>Movement</th><th>Swing share</th><th>Expected</th><th></th></tr>
+  <tr><td>Wrist roll</td><td class="good">20 ± 3%</td><td>low</td><td class="good">correct</td></tr>
+  <tr><td>Wrist yaw</td><td class="good">87 ± 2%</td><td>high</td><td class="good">correct</td></tr>
+  <tr><td>Front raise</td><td class="good">87 ± 2%</td><td>high</td><td class="good">correct</td></tr>
+  <tr><td>Lateral raise</td><td class="bad">28 ± 2%</td><td>high</td><td class="bad">fails</td></tr></table>
+  <p class="sub">Mean ± SD, n = 6 per movement</p></section>
+
+<section class="s"><div class="row">
+  <div><div class="num">28%</div><div class="numlab">of the turning reached the head</div></div>
+  <div><p class="big">Lifting your arm out to the side moves your hand through space
+    <em>without turning it</em>.<br><br>
+    An inertial sensor measures rotation only. That movement is
+    <em>invisible to this hardware.</em></p></div>
+</div></section>
+
+<section class="s"><h2>Found by measuring, not by assuming</h2>
+  <ul><li>The same measure caught an earlier failure: my first grip scored
+      <strong>40%</strong> on that movement, because it held the racket square to
+      the forearm. I redesigned the grip on that evidence</li>
+    <li><strong>Limits:</strong> one participant; this tests the sensing, not whether
+      the coaching helps anyone play better</li>
+    <li><strong>Next:</strong> a tracked controller for what an IMU cannot see, a drill
+      set chosen around what it can, then players over weeks</li></ul></section>
+
+<section class="s"><h2>References</h2>
+  <div class="refs">
+  Cowan, N. (2001) The magical number 4 in short-term memory. <i>Behavioral and Brain Sciences</i> 24(1).<br>
+  Haggard, P. (2017) Sense of agency in the human brain. <i>Nature Reviews Neuroscience</i> 18(4).<br>
+  Horvitz, E. (1999) Principles of mixed-initiative user interfaces. <i>CHI 1999</i>.<br>
+  Kilteni, K., Groten, R. &amp; Slater, M. (2012) The sense of embodiment in virtual reality. <i>Presence</i> 21(4).<br>
+  LaValle, S. M. (2023) <i>Virtual Reality</i>. Cambridge University Press.<br>
+  Parasuraman, R. &amp; Riley, V. (1997) Humans and automation. <i>Human Factors</i> 39(2).<br>
+  Slater, M. (2009) Place illusion and plausibility illusion. <i>Phil. Trans. R. Soc. B</i> 364.<br>
+  Wickens, C. D. (2008) Multiple resources and mental workload. <i>Human Factors</i> 50(3).<br>
+  Amershi, S. et al. (2019) Guidelines for Human-AI Interaction. <i>CHI 2019</i>.<br>
+  <br>All screenshots are of my own system. Code and development record:
+  github.com/AtharvaOnGitHub/VR-badminton-coach<br><br>
+  <b>AI assistance:</b> Claude Code helped build the system and these slides. I set the
+  direction, rejected its first design, found the faults by using the build, and every
+  number here comes from a test I can re-run.
+  </div></section>
+
+</div><div class="pg" id="pg"></div>
+<script>
+  const S=[...document.querySelectorAll('.s')];let i=0;
+  const go=n=>{i=Math.max(0,Math.min(S.length-1,n));
+    S.forEach((s,k)=>s.classList.toggle('on',k===i));
+    document.getElementById('pg').textContent=`${i+1} / ${S.length}`;};
+  addEventListener('keydown',e=>{
+    if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();go(i+1);}
+    if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();go(i-1);}
+    if(e.key==='f'){document.documentElement.requestFullscreen?.().catch(()=>{});}});
+  addEventListener('click',()=>go(i+1));
+  go(0);
+</script></body></html>
