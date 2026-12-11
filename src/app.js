@@ -50,6 +50,8 @@ const racket = createRacket({
   },
   onFeed: () => { if (session && !benchOpen) { clearTimeout(nextTimer); feedNext(); } },
   onBenchGo: () => { log.info('phone pressed the bench button'); bench?.press(); },
+  // the bench measures on the sensor's clock, not the renderer's
+  onFrame: (m, state) => bench?.sample(state),
   onRecording: (m) => {
     bench?.noteRecording(m);
     recording = !!m.on;

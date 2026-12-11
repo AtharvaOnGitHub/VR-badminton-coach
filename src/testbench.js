@@ -314,8 +314,7 @@ export function createBench({ sim, racket, $ }) {
     el.live.textContent =
       `shaft ${shaft.map(v => v.toFixed(2)).join(', ')}   `
     + `face ${face.map(v => v.toFixed(2)).join(', ')}   ${st.w.toFixed(1)} rad/s`;
-    if (phase === 'recording' && run)
-      run.samples.push({ t: performance.now(), shaft, face, w: st.w, g: st.g ?? null });
+    // measurements no longer come from here; see sample() below
   }
 
   function renderResults() {
@@ -337,7 +336,24 @@ export function createBench({ sim, racket, $ }) {
   el.start.addEventListener('click', begin);
   el.stop.addEventListener('click', stop);
 
+  /* A measurement per sensor frame, not per rendered frame.
+   *
+   * These were taken on the render loop, so every take inherited the frame rate
+   * of a full-screen 3D scene: a real set recorded at 32 Hz when the phone was
+   * sending 60. The measurement now rides the phone's own frames, so what is
+   * recorded no longer depends on how hard the court happens to be working. */
+  function sample(state) {
+    if (phase !== 'recording' || !run) return;
+    run.samples.push({
+      t: performance.now(),
+      shaft: [state.shaft.x, state.shaft.y, state.shaft.z],
+      face: [state.normal.x, state.normal.y, state.normal.z],
+      w: state.w, g: state.g ?? null,
+    });
+  }
+
   return {
+    sample,
     get results() { return results; },
     /** The phone's button. */
     press,
