@@ -9,7 +9,11 @@ html,body{height:100%;background:#05080c;overflow:hidden;color:#eef3f7;
 .fill{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:8vh 9vw}
 .cen{align-items:center;text-align:center}
 video,.shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.shot{object-fit:contain;background:#05080c}
+.shot{position:absolute;top:8%;left:46%;width:52%;height:84%;object-fit:contain;
+ object-position:center;border-radius:14px;border:1px solid #1b2733;
+ filter:brightness(.78) contrast(1.02);
+ box-shadow:0 40px 90px rgba(0,0,0,.75);background:#05080c}
+.vig.still{background:linear-gradient(90deg,rgba(4,7,10,1) 0%,rgba(4,7,10,.98) 40%,rgba(4,7,10,.55) 55%,rgba(4,7,10,.25) 100%)}
 .vig{position:absolute;inset:0;background:
  linear-gradient(90deg,rgba(4,7,10,.97) 0%,rgba(4,7,10,.9) 32%,rgba(4,7,10,.35) 58%,rgba(4,7,10,.2) 100%),
  radial-gradient(130% 100% at 70% 45%,rgba(4,7,10,0) 30%,rgba(4,7,10,.8) 100%)}
@@ -46,34 +50,35 @@ tr.hl td{background:rgba(255,138,138,.08)}
 .in2{animation:rise .75s .16s cubic-bezier(.2,.8,.2,1) both}
 .in3{animation:rise .75s .32s cubic-bezier(.2,.8,.2,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
-.kb{animation:kb 9s linear both}
-@keyframes kb{from{transform:scale(1.02)}to{transform:scale(1.13)}}
+.kb{animation:kb 11s linear both}
+@keyframes kb{from{transform:scale(1.0) translateY(0)}to{transform:scale(1.06) translateY(-2%)}}
 .wipe{position:absolute;inset:0;background:#05080c;animation:wipe .45s ease both}
 @keyframes wipe{from{transform:scaleY(1)}to{transform:scaleY(0);transform-origin:bottom}}
 </style></head><body><div id="st"></div><div id="sub"></div><div id="bar"></div>
 <audio id="vo"></audio>
 <script>
 const SUBS=[
-"You cannot practise badminton alone.",
-"Shadow swinging in a living room gives you no outcome. There is nothing to learn from.",
-"Court time needs a partner. Video tells you about a shot you played hours ago.",
-"Shadow. A badminton drill partner that fits in a living room.",
-"A feeder lifts a clear. You step, and you swing.",
+"You can practise badminton alone. You just cannot learn very much from it.",
+"Swing in your living room and nothing happens. The shuttle you imagine always lands exactly where you imagined it.",
+"Shadow gives the swing somewhere to go.",
+"You stand in a hall. A feeder lifts a clear. You step, and you swing.",
 "And the shuttle leaves your racket on the trajectory your contact actually produced.",
-"A closed face smashes. An open face lifts a clear. Meeting it late pushes it long.",
-"Swing at thin air, and it tells you how far away the shuttle was, against how far you can reach.",
-"The outcome shows every repetition. The judgement about your technique waits until you ask.",
-"That split is the guidance hypothesis from my literature review, and Horvitz on acting, asking, or waiting.",
-"The hall, the physics, the contact model and the coaching policy are implemented. The headset is a browser, the controller is a phone, and footwork is keys.",
-"So I tested the question the build turns on. Does the racket you see follow the arm you move?",
-"Four movements, each isolating one axis. Three repetitions, two sessions, twenty four takes, one participant.",
-"The measure is swing share: how much of the turning reaches the racket head, rather than only rolling the strings.",
-"Three of the four are measured correctly. The lateral raise is twenty eight per cent, and it should be eighty seven.",
-"Lifting your arm out to the side moves your hand through space without turning it. An inertial sensor measures rotation only. That movement is invisible to this hardware.",
-"Not a bug. The boundary of the approach, found by measuring instead of assuming.",
-"The same measure caught an earlier failure. My first grip scored forty per cent, because it held the racket square to the forearm. I redesigned it on that evidence.",
-"One participant, and this tests the sensing, not whether the coaching helps anyone play better.",
-"Next is a tracked controller for what an inertial sensor cannot see. Then the study this one is not: players, over weeks."];
+"A closed face smashes. An open face lifts a clear. Meet it late, and it sails long. The racket is the input. There is no menu of shots.",
+"Your phone is the racket. Hold it out in front once, and that single pose tells the court which way is down and which way you are facing.",
+"Nothing is counted until you are ready. A drill does not begin because an app opened.",
+"Swing at thin air, and it tells you how far away the shuttle was, in metres, against your own reach.",
+"Every repetition shows you where the shuttle went. That is the practice, and it is never withheld.",
+"What Shadow does not do is talk. There is no running score, no stream of corrections, no voice in your ear.",
+"The judgement about your technique waits until you ask for it, because constant feedback is what builds dependence on the feedback.",
+"When it does speak, it says one thing, drawn from your own best repetitions rather than an ideal. And you can switch it off for good.",
+"Each channel carries one job. The strings buzz when you make contact. The court shows what happened. A hard buzz only ever means stop.",
+"I tested one question. Does the racket you see follow the arm you move? Twenty four recorded takes.",
+"Three of the four movements are measured correctly. The lateral raise is not.",
+"Lifting your arm out to the side turns your hand hardly at all, and an inertial sensor sees only turning. That movement is invisible to this hardware.",
+"That is not a bug. It is the boundary of using a phone as a racket.",
+"One participant, and this tests the sensing, not yet whether the coaching helps anyone play better.",
+"Next is a tracked controller for what a phone cannot see. Then the study this one is not. Players, over weeks."
+];
 
 function html(s){
  const tag=s.tag?`<div class="tag in">${s.tag}</div>`:'';
@@ -87,7 +92,7 @@ function html(s){
                         <div class="p in2">${s.p||''}</div></div>`;
   case 'clip':  return `<video src="clips/clip-${s.v}.webm" autoplay muted loop playsinline></video>
                         <div class="vig"></div><div class="fill"><div class="left">${body(s.h,s.p)}</div></div>`;
-  case 'img':   return `<img class="shot kb" src="fig/${s.s}"><div class="vig"></div>
+  case 'img':   return `<img class="shot kb" src="fig/${s.s}"><div class="vig still"></div>
                         <div class="fill"><div class="left">${body(s.h,s.p)}</div></div>`;
   case 'cite':  return `<div class="fill cen">${body(s.h,s.p)}<div class="cite in3">${s.c}</div></div>`;
   case 'q':     return `<div class="fill cen"><h2 class="in" style="font-size:clamp(30px,5.4vw,80px)">${s.h}</h2>
@@ -113,6 +118,9 @@ function html(s){
     <div style="flex:0 0 36%"><div class="huge in">28%</div><div class="p in2" style="margin-top:.2em">of the turning reached the head</div></div>
     <div style="flex:1"><h2 class="in2" style="font-size:clamp(22px,3.1vw,44px)">Lifting your arm out to the side moves your hand through space <em>without turning it.</em></h2>
     <div class="p in3">An inertial sensor measures rotation only.<br>That movement is invisible to this hardware.</div></div></div>`;
+  case 'cols': return `<div class="fill"><h2 class="in" style="font-size:clamp(22px,3.2vw,46px);margin-bottom:1.1em">${s.h}</h2>
+    <div class="cols">${s.cols.map((c,n)=>`<div class="c1 in${n?n+1:''}"><h4>${c[0]}</h4><p>${c[1]}</p></div>`).join('')}</div>
+    ${s.c?`<div class="cite in3">${s.c}</div>`:''}</div>`;
   case 'refs':  return `<div class="fill"><h2 class="in" style="font-size:clamp(18px,2.5vw,36px);margin-bottom:.8em">References</h2>
     <div class="refs in2">
     Amershi, S. et al. (2019) Guidelines for Human-AI Interaction. <i>CHI 2019</i>.<br>
