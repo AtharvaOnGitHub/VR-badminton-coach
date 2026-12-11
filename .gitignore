@@ -11,3 +11,7 @@ lan.json
 recordings/
 
 a3_presentation/out/
+
+a3_presentation/out*/
+a3_presentation/clips/
+a3_presentation/vo/*.aiff

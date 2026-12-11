@@ -1,0 +1,155 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Shadow</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:#05080c;overflow:hidden;color:#eef3f7;
+ font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+#st{position:absolute;inset:0}
+.sc{position:absolute;inset:0;opacity:0;pointer-events:none}
+.sc.on{opacity:1}
+.fill{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:8vh 9vw}
+.cen{align-items:center;text-align:center}
+video,.shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.shot{object-fit:contain;background:#05080c}
+.vig{position:absolute;inset:0;background:
+ linear-gradient(90deg,rgba(4,7,10,.97) 0%,rgba(4,7,10,.9) 32%,rgba(4,7,10,.35) 58%,rgba(4,7,10,.2) 100%),
+ radial-gradient(130% 100% at 70% 45%,rgba(4,7,10,0) 30%,rgba(4,7,10,.8) 100%)}
+.vig.soft{background:linear-gradient(180deg,rgba(5,8,12,.75),rgba(5,8,12,.2) 40%,rgba(5,8,12,.85))}
+h1{font-size:clamp(40px,7.4vw,104px);font-weight:800;letter-spacing:-.035em;line-height:1}
+h2{font-size:clamp(28px,4.6vw,66px);font-weight:800;letter-spacing:-.03em;line-height:1.04}
+em{font-style:normal;color:#7ff0b4}
+.p{font-size:clamp(16px,2.05vw,30px);line-height:1.42;color:#9fb0bf;margin-top:.75em;max-width:24ch}
+.cen .p{max-width:30ch;margin-left:auto;margin-right:auto}
+.cite{font-size:clamp(10px,1.08vw,15px);color:#5f6b76;margin-top:1.8em;letter-spacing:.03em}
+.brand{font-size:clamp(70px,16vw,230px);font-weight:800;letter-spacing:-.055em;line-height:.88}
+.bsub{font-size:clamp(15px,2.1vw,32px);color:#9fb0bf;margin-top:.55em}
+.tag{display:inline-block;font-size:clamp(9px,1vw,13px);font-weight:800;letter-spacing:.16em;
+ text-transform:uppercase;padding:.42em 1em;border-radius:99px;margin-bottom:1.1em;
+ background:#15392a;color:#7ff0b4;border:1px solid #2f8f5f}
+.left{max-width:46%}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:3.2vw}
+.cols h4{font-size:clamp(10px,1.1vw,15px);letter-spacing:.16em;text-transform:uppercase;margin-bottom:.8em}
+.cols p{font-size:clamp(14px,1.7vw,25px);line-height:1.5;color:#c3ccd5}
+.c1 h4{color:#7ff0b4}.c2 h4{color:#e0a040}.c3 h4{color:#8b96a2}
+table{border-collapse:collapse;width:100%;font-size:clamp(16px,2.2vw,34px)}
+td,th{padding:.4em .6em;text-align:left;border-bottom:1px solid #141f29}
+th{font-size:.58em;color:#8b96a2;text-transform:uppercase;letter-spacing:.12em}
+.ok{color:#7ff0b4;font-weight:700}.no{color:#ff8a8a;font-weight:700}
+tr.hl td{background:rgba(255,138,138,.08)}
+.huge{font-size:clamp(100px,24vw,340px);font-weight:800;line-height:.86;letter-spacing:-.055em;color:#ff8a8a}
+.red{color:#ff8a8a}
+.refs{font-size:clamp(10px,1.1vw,15px);line-height:1.95;color:#9fb0bf;columns:2;gap:4vw}
+#sub{position:absolute;left:10vw;right:10vw;bottom:5.5vh;text-align:center;z-index:9;
+ font-size:clamp(15px,1.85vw,27px);line-height:1.35;color:#fff;
+ text-shadow:0 2px 18px rgba(0,0,0,.95),0 0 40px rgba(0,0,0,.7)}
+#bar{position:absolute;left:0;bottom:0;height:3px;background:#2f8f5f;width:0;z-index:10}
+.in{animation:rise .75s cubic-bezier(.2,.8,.2,1) both}
+.in2{animation:rise .75s .16s cubic-bezier(.2,.8,.2,1) both}
+.in3{animation:rise .75s .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+.kb{animation:kb 9s linear both}
+@keyframes kb{from{transform:scale(1.02)}to{transform:scale(1.13)}}
+.wipe{position:absolute;inset:0;background:#05080c;animation:wipe .45s ease both}
+@keyframes wipe{from{transform:scaleY(1)}to{transform:scaleY(0);transform-origin:bottom}}
+</style></head><body><div id="st"></div><div id="sub"></div><div id="bar"></div>
+<audio id="vo"></audio>
+<script>
+const SUBS=[
+"You cannot practise badminton alone.",
+"Shadow swinging in a living room gives you no outcome. There is nothing to learn from.",
+"Court time needs a partner. Video tells you about a shot you played hours ago.",
+"Shadow. A badminton drill partner that fits in a living room.",
+"A feeder lifts a clear. You step, and you swing.",
+"And the shuttle leaves your racket on the trajectory your contact actually produced.",
+"A closed face smashes. An open face lifts a clear. Meeting it late pushes it long.",
+"Swing at thin air, and it tells you how far away the shuttle was, against how far you can reach.",
+"The outcome shows every repetition. The judgement about your technique waits until you ask.",
+"That split is the guidance hypothesis from my literature review, and Horvitz on acting, asking, or waiting.",
+"The hall, the physics, the contact model and the coaching policy are implemented. The headset is a browser, the controller is a phone, and footwork is keys.",
+"So I tested the question the build turns on. Does the racket you see follow the arm you move?",
+"Four movements, each isolating one axis. Three repetitions, two sessions, twenty four takes, one participant.",
+"The measure is swing share: how much of the turning reaches the racket head, rather than only rolling the strings.",
+"Three of the four are measured correctly. The lateral raise is twenty eight per cent, and it should be eighty seven.",
+"Lifting your arm out to the side moves your hand through space without turning it. An inertial sensor measures rotation only. That movement is invisible to this hardware.",
+"Not a bug. The boundary of the approach, found by measuring instead of assuming.",
+"The same measure caught an earlier failure. My first grip scored forty per cent, because it held the racket square to the forearm. I redesigned it on that evidence.",
+"One participant, and this tests the sensing, not whether the coaching helps anyone play better.",
+"Next is a tracked controller for what an inertial sensor cannot see. Then the study this one is not: players, over weeks."];
+
+function html(s){
+ const tag=s.tag?`<div class="tag in">${s.tag}</div>`:'';
+ const body=(h,p,extra='')=>`${tag}<h2 class="in">${h}</h2>${p?`<div class="p in2">${p}</div>`:''}${extra}`;
+ switch(s.k){
+  case 'hook':  return `<div class="fill cen"><h1 class="in">${s.txt}</h1></div>`;
+  case 'brand': return `<div class="fill cen"><div class="brand in">SHADOW</div>
+                        <div class="bsub in2">A badminton drill partner that fits in a living room</div></div>`;
+  case 'txt':   return `<div class="fill cen"><h2 class="in ${s.red?'red':''}"
+                        style="${s.red?'font-size:clamp(80px,18vw,260px);line-height:.9':''}">${s.h}</h2>
+                        <div class="p in2">${s.p||''}</div></div>`;
+  case 'clip':  return `<video src="clips/clip-${s.v}.webm" autoplay muted loop playsinline></video>
+                        <div class="vig"></div><div class="fill"><div class="left">${body(s.h,s.p)}</div></div>`;
+  case 'img':   return `<img class="shot kb" src="fig/${s.s}"><div class="vig"></div>
+                        <div class="fill"><div class="left">${body(s.h,s.p)}</div></div>`;
+  case 'cite':  return `<div class="fill cen">${body(s.h,s.p)}<div class="cite in3">${s.c}</div></div>`;
+  case 'q':     return `<div class="fill cen"><h2 class="in" style="font-size:clamp(30px,5.4vw,80px)">${s.h}</h2>
+                        <div class="p in2">The question the whole build turns on.</div></div>`;
+  case 'status':return `<div class="fill"><h2 class="in" style="font-size:clamp(22px,3.2vw,46px);margin-bottom:1.1em">What is real, and what stands in</h2>
+    <div class="cols"><div class="c1 in"><h4>Implemented</h4><p>Hall, drag physics, contact model, four shots, court movement, phone racket, coaching policy</p></div>
+    <div class="c2 in2"><h4>Simulated</h4><p>The headset is a browser. The controller is a phone. Footwork is key presses</p></div>
+    <div class="c3 in3"><h4>Planned</h4><p>Head and foot tracking. Session history across weeks</p></div></div></div>`;
+  case 'method':return `<div class="fill"><h2 class="in" style="font-size:clamp(22px,3.2vw,46px);margin-bottom:1.1em">How it was tested</h2>
+    <div class="cols"><div class="c1 in"><h4>Task</h4><p>Four movements, each isolating one axis of the wrist or the arm</p></div>
+    <div class="c1 in2"><h4>Conditions</h4><p>Three repetitions, two sessions, 24 recorded takes, one participant</p></div>
+    <div class="c1 in3"><h4>Instrument</h4><p>The bench records every take and computes its own numbers</p></div></div></div>`;
+  case 'measure':return `<div class="fill cen"><h2 class="in" style="font-size:clamp(26px,4.2vw,62px)">Swing share</h2>
+    <div class="p in2" style="max-width:34ch">How much of the turning reaches the <em>racket head</em>, rather than only rolling the strings.</div></div>`;
+  case 'table': return `<div class="fill"><h2 class="in" style="font-size:clamp(22px,3.2vw,46px);margin-bottom:.8em">Three of four are right</h2>
+    <table class="in2"><tr><th>Movement</th><th>Swing share</th><th>Expected</th><th></th></tr>
+    <tr><td>Wrist roll</td><td class="ok">20 ± 3%</td><td>low</td><td class="ok">correct</td></tr>
+    <tr><td>Wrist yaw</td><td class="ok">87 ± 2%</td><td>high</td><td class="ok">correct</td></tr>
+    <tr><td>Front raise</td><td class="ok">87 ± 2%</td><td>high</td><td class="ok">correct</td></tr>
+    <tr class="hl"><td>Lateral raise</td><td class="no">28 ± 2%</td><td>high</td><td class="no">fails</td></tr></table>
+    <div class="cite in3">Mean ± standard deviation, n = 6 per movement, 24 takes</div></div>`;
+  case 'big28': return `<div class="fill" style="flex-direction:row;align-items:center;gap:5vw">
+    <div style="flex:0 0 36%"><div class="huge in">28%</div><div class="p in2" style="margin-top:.2em">of the turning reached the head</div></div>
+    <div style="flex:1"><h2 class="in2" style="font-size:clamp(22px,3.1vw,44px)">Lifting your arm out to the side moves your hand through space <em>without turning it.</em></h2>
+    <div class="p in3">An inertial sensor measures rotation only.<br>That movement is invisible to this hardware.</div></div></div>`;
+  case 'refs':  return `<div class="fill"><h2 class="in" style="font-size:clamp(18px,2.5vw,36px);margin-bottom:.8em">References</h2>
+    <div class="refs in2">
+    Amershi, S. et al. (2019) Guidelines for Human-AI Interaction. <i>CHI 2019</i>.<br>
+    Cowan, N. (2001) The magical number 4 in short-term memory. <i>Behav. Brain Sci.</i> 24(1).<br>
+    Haggard, P. (2017) Sense of agency in the human brain. <i>Nat. Rev. Neurosci.</i> 18(4).<br>
+    Horvitz, E. (1999) Principles of mixed-initiative user interfaces. <i>CHI 1999</i>.<br>
+    LaValle, S. M. (2023) <i>Virtual Reality</i>. Cambridge University Press.<br>
+    Parasuraman, R. &amp; Riley, V. (1997) Humans and automation. <i>Human Factors</i> 39(2).<br>
+    Slater, M. (2009) Place and plausibility illusion. <i>Phil. Trans. R. Soc. B</i> 364.<br>
+    Wickens, C. D. (2008) Multiple resources and mental workload. <i>Human Factors</i> 50(3).</div>
+    <div class="cite in3">Every frame is my own system; no reused imagery. &nbsp;·&nbsp;
+    github.com/AtharvaOnGitHub/VR-badminton-coach<br>
+    <b>Generative AI:</b> Claude Code helped build the system, this film and its narration.
+    I set the direction, rejected its first design, found the faults by using the build,
+    and every number shown comes from a test that can be re-run.</div></div>`;
+ }
+ return '';
+}
+
+fetch('vo/scenes.json').then(r=>r.json()).then(cfg=>{
+ const st=document.getElementById('st'), sub=document.getElementById('sub'),
+       bar=document.getElementById('bar'), vo=document.getElementById('vo');
+ const scenes=cfg.scenes.concat([{k:'refs'}]);
+ const dur=cfg.d.concat([7]); const gap=cfg.gap;
+ const total=dur.reduce((a,b)=>a+b,0)+gap*(dur.length-1);
+ window.__runtime=total;
+ let i=0;
+ function play(){
+  if(i>=scenes.length){ sub.textContent=''; document.body.dataset.done='1'; return; }
+  st.innerHTML=`<div class="sc on">${html(scenes[i])}</div><div class="wipe"></div>`;
+  sub.textContent=SUBS[i]||'';
+  if(i<cfg.d.length){ vo.src=`vo/${String(i).padStart(2,'0')}.aiff`; vo.play().catch(()=>{}); }
+  const d=(dur[i]+gap)*1000; i++;
+  setTimeout(play,d);
+ }
+ const t0=performance.now();
+ setInterval(()=>{bar.style.width=Math.min(100,(performance.now()-t0)/(total*1000)*100)+'%';},100);
+ play();
+});
+</script></body></html>
